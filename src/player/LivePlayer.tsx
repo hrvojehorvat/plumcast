@@ -5,7 +5,6 @@ import { useLockSpatialNavigation } from 'react-tv-space-navigation';
 import { replayDays } from '../core/catchup';
 import { liveBuffer } from '../core/liveDelay';
 import { isHlsUrl } from '../core/streams';
-import { createLiveReconnect, isStuck } from '../core/liveReconnect';
 import { useTimeFormat } from '../ui/useTimeFormat';
 import { addRecent, channelByNumber, setFavorite } from '../data/live';
 import { useNowNext } from '../data/epg';
@@ -15,7 +14,6 @@ import { usePrefs } from '../data/prefs';
 import { freshReading } from '../live/accountBusy';
 import { useStreamUrl } from '../live/useLive';
 import { useI18n } from '../ui/i18n';
-import { useLatest } from '../ui/useQuery';
 import { Icon } from '../ui/Icon';
 import { Text } from '../ui/Text';
 import { colors } from '../ui/tokens';
@@ -26,6 +24,7 @@ import { ReplayPlayer } from './ReplayPlayer';
 import { VodPlayer } from './VodPlayer';
 import { livePlayer, useLiveSession, useVodSession, vodKey, type LiveSession } from './store';
 import { usePlayerKeys } from './usePlayerKeys';
+import { useLiveReconnect } from './useLiveReconnect';
 import { Video } from './Video';
 
 const INFO_MS = 6000;
@@ -42,16 +41,13 @@ export function LivePlayerHost() {
 
 interface Playback {
   url: string | null;
-  attempt: number;
   playing: boolean;
   buffering: boolean;
   failed: boolean;
   /** The picture was on and the stream dropped: reconnecting quietly. */
   reconnecting: boolean;
-  /** Drops since the channel opened, for the live stats. */
-  drops: number;
 }
-const freshPlayback = (url: string | null): Playback => ({ url, attempt: 0, playing: false, buffering: false, failed: false, reconnecting: false, drops: 0 });
+const freshPlayback = (url: string | null): Playback => ({ url, playing: false, buffering: false, failed: false, reconnecting: false });
 
 function LivePlayer({ session }: { session: LiveSession }) {
   const { t } = useI18n();
@@ -70,14 +66,6 @@ function LivePlayer({ session }: { session: LiveSession }) {
   // play, the server counts our stream too, so it isn't read again here.
   const [account] = useState(() => (session.playlistId ? freshReading(session.playlistId) : null));
   const reserve = url && isHlsUrl(url) ? delayBuffer : null;
-  // Some M3U lists put files (movies) among the channels: those end for real, so their end is no drop.
-  const finite = useRef(false);
-  useEffect(
-    () => () => {
-      finite.current = false;
-    },
-    [url],
-  );
   // Playback status belongs to one URL; a new channel starts fresh.
   const [playback, setPlayback] = useState<Playback>(() => freshPlayback(null));
   const status = playback.url === url ? playback : freshPlayback(url ?? null);
@@ -127,56 +115,17 @@ function LivePlayer({ session }: { session: LiveSession }) {
 
 
   // A dropped stream (another device took the connection, a network hiccup) reconnects quietly, and keeps
-  // trying once the picture was on (src/core/liveReconnect.ts). One policy per channel.
-  const [reconnect, setReconnect] = useState(() => ({ url, policy: createLiveReconnect() }));
-  if (reconnect.url !== url) setReconnect({ url, policy: createLiveReconnect() });
-  const retryTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(
-    () => () => {
-      clearTimeout(retryTimer.current);
-      retryTimer.current = undefined;
-    },
-    [url],
-  );
-  const onEnd = () => {
-    if (!finite.current) onDrop();
-  };
-  const onDrop = () => {
-    // Already waiting to reconnect (an error and the watchdog can both report the same drop).
-    if (retryTimer.current !== undefined) return;
-    const delay = reconnect.policy.drop();
-    if (__DEV__) console.warn('[player] live drop →', delay === null ? 'give up' : `reconnect in ${delay} ms`);
-    if (delay === null) {
+  // trying once the picture was on (src/player/useLiveReconnect.ts).
+  const live = useLiveReconnect({
+    url,
+    playing: status.playing,
+    active: !failed,
+    onDropped: (afterPicture) => update({ playing: false, reconnecting: afterPicture }),
+    onGiveUp: () => {
       update({ playing: false, failed: true });
       showOverlay();
-      return;
-    }
-    update({ playing: false, reconnecting: reconnect.policy.hasPlayed(), drops: status.drops + 1 });
-    retryTimer.current = setTimeout(() => {
-      retryTimer.current = undefined;
-      update({ attempt: status.attempt + 1 });
-    }, delay);
-  };
-
-  // The picture standing still: Media3 can wait forever on a connection that went quiet (an HLS playlist
-  // that stops moving). A cut `.ts` stream ends cleanly instead, which onEnd catches.
-  const lastMoved = useRef({ at: 0, position: -1, seenMoving: false });
-  const onProgress = (position: number) => {
-    const last = lastMoved.current;
-    if (position !== last.position) lastMoved.current = { at: Date.now(), position, seenMoving: last.seenMoving || last.position !== -1 };
-  };
-  const dropRef = useLatest(onDrop);
-  useEffect(() => {
-    if (!status.playing || failed) return;
-    lastMoved.current = { at: Date.now(), position: -1, seenMoving: false };
-    const id = setInterval(() => {
-      if (!finite.current && isStuck(Date.now(), lastMoved.current.at, lastMoved.current.seenMoving)) {
-        if (__DEV__) console.warn('[player] live picture stuck');
-        dropRef.current();
-      }
-    }, 2000);
-    return () => clearInterval(id);
-  }, [status.playing, failed, status.attempt, dropRef]);
+    },
+  });
 
   const toggleFavorite = () => {
     if (!playlist) return;
@@ -211,7 +160,7 @@ function LivePlayer({ session }: { session: LiveSession }) {
   // A channel that won't play: a card with its own buttons, first in the remote's ◀/▶ row.
   const card: Action[] = failed
     ? [
-        { key: 'retry', icon: 'catchup', label: t('player.tryAgain'), run: () => { setHighlight(-1); reconnect.policy.reset(); update({ failed: false, playing: false, attempt: status.attempt + 1 }); } },
+        { key: 'retry', icon: 'catchup', label: t('player.tryAgain'), run: () => { setHighlight(-1); live.retry(); update({ failed: false, playing: false }); } },
         { key: 'close', icon: 'close', label: t('player.close'), run: livePlayer.close },
       ]
     : [];
@@ -307,25 +256,19 @@ function LivePlayer({ session }: { session: LiveSession }) {
     <View style={styles.root}>
       {url && !failed ? (
         <Video
-          key={`${url}#${status.attempt}`}
+          key={`${url}#${live.attempt}`}
           url={url}
           liveBuffer={reserve}
-          liveDrops={status.drops}
+          liveDrops={live.drops}
           liveAccount={account}
           style={StyleSheet.absoluteFill}
           onBandwidth={(bps) => recordSpeed(session.playlistId, bps)}
           onPlaying={() => {
-            reconnect.policy.pictureUp();
+            live.pictureUp();
             update({ playing: true, buffering: false, reconnecting: false });
           }}
           onBuffering={(buffering) => update({ buffering })}
-          onProgress={onProgress}
-          onError={onDrop}
-          onEnd={onEnd}
-          onDuration={(seconds) => {
-            // Live HLS reports its window (~60 s) as a length: only a non-HLS link with a length is a file.
-            if (url && !isHlsUrl(url) && seconds > 0 && Number.isFinite(seconds)) finite.current = true;
-          }}
+          {...live.videoProps}
         />
       ) : null}
 
