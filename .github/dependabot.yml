@@ -1,0 +1,13 @@
+# Keeps the GitHub Actions in .github/workflows up to date. They are pinned to commits (safer: a moved tag
+# can't change their code), so they never update by themselves; Dependabot opens a small PR per update.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ['*']
+    commit-message:
+      prefix: ci
