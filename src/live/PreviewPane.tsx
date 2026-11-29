@@ -1,7 +1,8 @@
-import { useRef, useState, type ComponentRef } from 'react';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { ActivityIndicator, type ScrollView, StyleSheet, View } from 'react-native';
 import { SpatialNavigationScrollView, SpatialNavigationView, type SpatialNavigationNodeRef } from 'react-tv-space-navigation';
 import { aroundNow, type Programme } from '../core/epg';
+import { createLiveReconnect } from '../core/liveReconnect';
 import { findReplay, useArchive } from '../data/catchup';
 import { useNow, useProgrammes } from '../data/epg';
 import type { Channel } from '../data/live';
@@ -87,8 +88,34 @@ export function PreviewPane({
     ...strip.after.map((programme) => ({ kind: 'after' as const, programme })),
   ];
 
-  const [state, setState] = useState<{ url: string | null; status: 'loading' | 'playing' | 'failed' }>({ url: null, status: 'loading' });
+  const [state, setState] = useState<{ url: string | null; status: 'loading' | 'playing' | 'failed'; attempt: number }>({ url: null, status: 'loading', attempt: 0 });
   const status = noRecording ? 'failed' : state.url === url ? state.status : 'loading';
+  const attempt = state.url === url ? state.attempt : 0;
+
+  // Live here reconnects like the full-screen player (src/core/liveReconnect.ts): once the picture was on, a
+  // drop (an error, or the server ending the stream) never ends in the error. Replays fail as before.
+  const [reconnect, setReconnect] = useState(() => ({ url, policy: createLiveReconnect() }));
+  if (reconnect.url !== url) setReconnect({ url, policy: createLiveReconnect() });
+  const retryTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(
+    () => () => {
+      clearTimeout(retryTimer.current);
+      retryTimer.current = undefined;
+    },
+    [url],
+  );
+  const onDrop = () => {
+    if (!url) return;
+    if (replay) return setState({ url, status: 'failed', attempt });
+    if (retryTimer.current !== undefined) return;
+    const delay = reconnect.policy.drop();
+    if (delay === null) return setState({ url, status: 'failed', attempt });
+    setState({ url, status: 'loading', attempt });
+    retryTimer.current = setTimeout(() => {
+      retryTimer.current = undefined;
+      setState({ url, status: 'loading', attempt: attempt + 1 });
+    }, delay);
+  };
   // Which programme the focus is on (its description shows below), and a short message; both per channel.
   const [focusedRow, setFocusedRow] = useState<{ channel: string; start: number } | null>(null);
   const [notice, setNotice] = useState<{ channel: string; text: string } | null>(null);
@@ -156,12 +183,16 @@ export function PreviewPane({
           <View style={[styles.video, isFocused && styles.videoFocused]}>
             {url ? (
               <Video
-                key={url}
+                key={`${url}#${attempt}`}
                 url={url}
                 live={!replay}
                 style={StyleSheet.absoluteFill}
-                onPlaying={() => setState({ url, status: 'playing' })}
-                onError={() => setState({ url, status: 'failed' })}
+                onPlaying={() => {
+                  reconnect.policy.pictureUp();
+                  setState({ url, status: 'playing', attempt });
+                }}
+                onError={onDrop}
+                onEnd={replay ? undefined : onDrop}
                 onProgress={
                   replay
                     ? (seconds) => {
