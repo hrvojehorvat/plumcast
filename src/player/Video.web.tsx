@@ -49,6 +49,14 @@ export function Video({ url, muted, live = true, paused, style, onPlaying, onBuf
         live ? { enableStashBuffer: false, liveBufferLatencyChasing: true, lazyLoad: false } : { lazyLoad: false, liveBufferLatencyChasing: false },
       );
       player.on(mpegts.Events.ERROR, (type: string, detail: string) => fail(`${type}: ${detail}`));
+      // A live stream has no end: the server closing it (another device took the account's one
+      // connection) is a drop. mpegts.js reports it only as "loading complete".
+      if (live) {
+        player.on(mpegts.Events.LOADING_COMPLETE, () => {
+          console.warn('[player] live stream ended by the server');
+          callbacks.current.onEnd?.();
+        });
+      }
       player.attachMediaElement(el);
       player.load();
       destroy = () => {

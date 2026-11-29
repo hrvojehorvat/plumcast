@@ -156,6 +156,7 @@ export const hr: Messages = {
   'player.replayEndedHint': "Pogledaj ponovno od početka ili zatvori player.",
   'player.watchAgain': "Pogledaj ponovno",
   'player.tryAgain': "Pokušaj ponovno",
+  'player.reconnecting': "Ponovno povezivanje…",
   'player.replayKeysHint': "◀▶ premotavanje · OK pauza · ▼ radnje · Natrag izlaz",
   'guide.replay': "Gledaj snimku",
   'guide.replayable': "U arhivi",

@@ -154,6 +154,7 @@ export const en = {
   'player.replayEndedHint': "Watch it again from the start, or close the player.",
   'player.watchAgain': "Watch again",
   'player.tryAgain': "Try again",
+  'player.reconnecting': "Reconnecting…",
   'player.replayKeysHint': "◀▶ seek · OK pause · ▼ actions · Back exit",
   'guide.replay': "Watch replay",
   'guide.replayable': "Replay available",

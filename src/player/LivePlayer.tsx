@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useLockSpatialNavigation } from 'react-tv-space-navigation';
 import { replayDays } from '../core/catchup';
+import { createLiveReconnect, isStuck } from '../core/liveReconnect';
 import { useTimeFormat } from '../ui/useTimeFormat';
 import { addRecent, channelByNumber, setFavorite } from '../data/live';
 import { useNowNext } from '../data/epg';
@@ -11,6 +12,7 @@ import { recordSpeed } from '../data/netSpeed';
 import { usePrefs } from '../data/prefs';
 import { useStreamUrl } from '../live/useLive';
 import { useI18n } from '../ui/i18n';
+import { useLatest } from '../ui/useQuery';
 import { Icon } from '../ui/Icon';
 import { Text } from '../ui/Text';
 import { colors } from '../ui/tokens';
@@ -25,7 +27,6 @@ import { Video } from './Video';
 
 const INFO_MS = 6000;
 const DIGIT_MS = 1500;
-const RETRY_MS = 1500;
 
 /** Mounted once at the root; shows the full-screen player while a session is open (live or replay). */
 export function LivePlayerHost() {
@@ -42,8 +43,10 @@ interface Playback {
   playing: boolean;
   buffering: boolean;
   failed: boolean;
+  /** The picture was on and the stream dropped: reconnecting quietly. */
+  reconnecting: boolean;
 }
-const freshPlayback = (url: string | null): Playback => ({ url, attempt: 0, playing: false, buffering: false, failed: false });
+const freshPlayback = (url: string | null): Playback => ({ url, attempt: 0, playing: false, buffering: false, failed: false, reconnecting: false });
 
 function LivePlayer({ session }: { session: LiveSession }) {
   const { t } = useI18n();
@@ -102,16 +105,53 @@ function LivePlayer({ session }: { session: LiveSession }) {
 
   useEffect(() => () => clearTimeout(digitTimer.current), []);
 
-  const onError = () => {
-    // One quiet retry: with single-connection accounts the previous stream may still count for a moment.
-    if (status.attempt === 0) {
-      update({ playing: false });
-      setTimeout(() => update({ attempt: 1 }), RETRY_MS);
-    } else {
+  // A dropped stream (another device took the connection, a network hiccup) reconnects quietly, and keeps
+  // trying once the picture was on (src/core/liveReconnect.ts). One policy per channel.
+  const [reconnect, setReconnect] = useState(() => ({ url, policy: createLiveReconnect() }));
+  if (reconnect.url !== url) setReconnect({ url, policy: createLiveReconnect() });
+  const retryTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(
+    () => () => {
+      clearTimeout(retryTimer.current);
+      retryTimer.current = undefined;
+    },
+    [url],
+  );
+  const onDrop = () => {
+    // Already waiting to reconnect (an error and the watchdog can both report the same drop).
+    if (retryTimer.current !== undefined) return;
+    const delay = reconnect.policy.drop();
+    if (__DEV__) console.warn('[player] live drop →', delay === null ? 'give up' : `reconnect in ${delay} ms`);
+    if (delay === null) {
       update({ playing: false, failed: true });
       showOverlay();
+      return;
     }
+    update({ playing: false, reconnecting: reconnect.policy.hasPlayed() });
+    retryTimer.current = setTimeout(() => {
+      retryTimer.current = undefined;
+      update({ attempt: status.attempt + 1 });
+    }, delay);
   };
+
+  // The picture standing still: Media3 can wait forever on a connection that went quiet (an HLS playlist
+  // that stops moving). A cut `.ts` stream ends cleanly instead, which onEnd catches.
+  const lastMoved = useRef({ at: 0, position: -1 });
+  const onProgress = (position: number) => {
+    if (position !== lastMoved.current.position) lastMoved.current = { at: Date.now(), position };
+  };
+  const dropRef = useLatest(onDrop);
+  useEffect(() => {
+    if (!status.playing || failed) return;
+    lastMoved.current = { at: Date.now(), position: -1 };
+    const id = setInterval(() => {
+      if (isStuck(Date.now(), lastMoved.current.at)) {
+        if (__DEV__) console.warn('[player] live picture stuck');
+        dropRef.current();
+      }
+    }, 2000);
+    return () => clearInterval(id);
+  }, [status.playing, failed, status.attempt, dropRef]);
 
   const toggleFavorite = () => {
     if (!playlist) return;
@@ -145,7 +185,7 @@ function LivePlayer({ session }: { session: LiveSession }) {
   // A channel that won't play: a card with its own buttons, first in the remote's ◀/▶ row.
   const card: Action[] = failed
     ? [
-        { key: 'retry', icon: 'catchup', label: t('player.tryAgain'), run: () => { setHighlight(-1); update({ failed: false, playing: false, attempt: status.attempt + 1 }); } },
+        { key: 'retry', icon: 'catchup', label: t('player.tryAgain'), run: () => { setHighlight(-1); reconnect.policy.reset(); update({ failed: false, playing: false, attempt: status.attempt + 1 }); } },
         { key: 'close', icon: 'close', label: t('player.close'), run: livePlayer.close },
       ]
     : [];
@@ -245,9 +285,14 @@ function LivePlayer({ session }: { session: LiveSession }) {
           url={url}
           style={StyleSheet.absoluteFill}
           onBandwidth={(bps) => recordSpeed(session.playlistId, bps)}
-          onPlaying={() => update({ playing: true, buffering: false })}
+          onPlaying={() => {
+            reconnect.policy.pictureUp();
+            update({ playing: true, buffering: false, reconnecting: false });
+          }}
           onBuffering={(buffering) => update({ buffering })}
-          onError={onError}
+          onProgress={onProgress}
+          onError={onDrop}
+          onEnd={onDrop}
         />
       ) : null}
 
@@ -262,6 +307,7 @@ function LivePlayer({ session }: { session: LiveSession }) {
       {!failed && (!status.playing || status.buffering) ? (
         <View style={styles.center} pointerEvents="none">
           <ActivityIndicator size="large" color={colors.accentLight} />
+          {status.reconnecting ? <Text size={16} style={liveStyles.reconnecting}>{t('player.reconnecting')}</Text> : null}
         </View>
       ) : null}
 
@@ -323,3 +369,7 @@ function LivePlayer({ session }: { session: LiveSession }) {
 }
 
 const pct = (fraction: number) => `${Math.round(Math.max(0, Math.min(1, fraction)) * 100)}%` as const;
+
+const liveStyles = StyleSheet.create({
+  reconnecting: { marginTop: 12, textShadowColor: 'rgba(0,0,0,0.8)', textShadowRadius: 6 },
+});

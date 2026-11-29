@@ -156,6 +156,7 @@ export const de: Messages = {
   'player.replayEndedHint': "Von vorne ansehen oder den Player schließen.",
   'player.watchAgain': "Nochmal ansehen",
   'player.tryAgain': "Erneut versuchen",
+  'player.reconnecting': "Verbindung wird wiederhergestellt…",
   'player.replayKeysHint': "◀▶ spulen · OK Pause · ▼ Aktionen · Zurück beenden",
   'guide.replay': "Nachträglich ansehen",
   'guide.replayable': "Im Archiv",
