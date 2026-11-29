@@ -157,6 +157,7 @@ export const hr: Messages = {
   'player.watchAgain': "Pogledaj ponovno",
   'player.tryAgain': "Pokušaj ponovno",
   'player.reconnecting': "Ponovno povezivanje…",
+  'player.inUse': "Drugi uređaj trenutno koristi tvoj račun.",
   'player.replayKeysHint': "◀▶ premotavanje · OK pauza · ▼ radnje · Natrag izlaz",
   'guide.replay': "Gledaj snimku",
   'guide.replayable': "U arhivi",

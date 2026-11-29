@@ -13,6 +13,7 @@ import { SpatialNavigationRoot, SpatialNavigationView } from 'react-tv-space-nav
 import { backAction } from '../core/nav';
 import { playlists } from '../data/store';
 import { useGuideAutoUpdate } from '../guide/useGuideAutoUpdate';
+import { useAccountBusyWatch } from '../live/accountBusy';
 import { LivePlayerHost } from '../player/LivePlayer';
 import { I18nProvider } from '../ui/i18n';
 import { stepBack } from '../ui/lastKey';
@@ -45,6 +46,7 @@ function Shell() {
   const wide = useWideLayout();
   useSectionBack(wide);
   useGuideAutoUpdate();
+  useAccountBusyWatch();
   return (
     <SpatialNavigationRoot>
       <SpatialNavigationView direction={wide ? 'horizontal' : 'vertical'} style={styles.root}>

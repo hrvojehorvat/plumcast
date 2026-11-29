@@ -157,6 +157,7 @@ export const de: Messages = {
   'player.watchAgain': "Nochmal ansehen",
   'player.tryAgain': "Erneut versuchen",
   'player.reconnecting': "Verbindung wird wiederhergestellt…",
+  'player.inUse': "Ein anderes Gerät nutzt gerade dein Konto.",
   'player.replayKeysHint': "◀▶ spulen · OK Pause · ▼ Aktionen · Zurück beenden",
   'guide.replay': "Nachträglich ansehen",
   'guide.replayable': "Im Archiv",

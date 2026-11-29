@@ -1,11 +1,12 @@
 import { router } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DefaultFocus, SpatialNavigationView, SpatialNavigationVirtualizedList, type SpatialNavigationVirtualizedListRef } from 'react-tv-space-navigation';
 import { FAVORITES, RECENT, type Channel } from '../../data/live';
 import type { Playlist } from '../../data/playlists';
 import { activePlaylist, usePlaylists } from '../../data/store';
+import { checkAccountBusy } from '../../live/accountBusy';
 import { CATEGORY_ITEM, CategoryRow } from '../../live/CategoryRow';
 import { ChannelRow, ROW_GAP, ROW_HEIGHT } from '../../live/ChannelRow';
 import { PreviewPane } from '../../live/PreviewPane';
@@ -28,6 +29,8 @@ import { useWideLayout } from '../../ui/useWideLayout';
 let lastCategory: string | null = null;
 
 export default function LiveScreen() {
+  // Opening Live TV: a fresh look at whether another device uses the account (src/live/accountBusy.ts).
+  useEffect(() => void checkAccountBusy(), []);
   const { t } = useI18n();
   const state = usePlaylists();
   const playlist = activePlaylist(state);
