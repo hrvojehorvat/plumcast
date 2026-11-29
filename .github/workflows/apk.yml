@@ -11,7 +11,9 @@ on:
     branches: [main]
     tags: ['v*']
 
-# Read-only by default; only the apk job (which creates the release) may write.
+# Read-only everywhere except the release job, which runs no repo code (only the built APK and `gh`):
+# the build runs hundreds of npm/Gradle packages, and those must never hold a token that can publish.
+# Actions are pinned to commits (the comment names the version).
 permissions:
   contents: read
 
@@ -23,8 +25,10 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
           cache: npm
@@ -36,27 +40,30 @@ jobs:
   apk:
     if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
     needs: check
-    permissions:
-      contents: write
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    outputs:
+      name: ${{ steps.apk.outputs.name }}
+      version: ${{ steps.apk.outputs.version }}
     env:
       CI: 1
       HAS_KEYSTORE: ${{ secrets.PLUMCAST_KEYSTORE_BASE64 != '' }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
           cache: npm
 
-      - uses: actions/setup-java@v6
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: 17
 
-      - uses: gradle/actions/setup-gradle@v5
+      - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
 
       - name: Release checks
         if: startsWith(github.ref, 'refs/tags/v')
@@ -114,17 +121,30 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "Built $name ($(du -h "$name" | cut -f1)), signed with $([ "$HAS_KEYSTORE" = true ] && echo 'the release keystore' || echo 'the debug key')" >> "$GITHUB_STEP_SUMMARY"
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ steps.apk.outputs.name }}
           path: ${{ steps.apk.outputs.name }}
           if-no-files-found: error
 
+  # Tags only: publish the APK built above. No checkout, no npm: only this job can write to the repo.
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: apk
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: ${{ needs.apk.outputs.name }}
+
       # plumcast.apk (fixed name) keeps github.com/hrvojehorvat/plumcast/releases/latest/download/plumcast.apk working for every version.
       - name: Release files
-        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          APK: ${{ needs.apk.outputs.name }}
         run: |
-          cp "${{ steps.apk.outputs.name }}" plumcast.apk
+          cp "$APK" plumcast.apk
           cat > release-notes.md <<'EOF'
           Plumcast for Android phones, Android TV and Amazon Fire TV (Fire OS 6 or newer). One APK for 32- and 64-bit devices.
 
@@ -136,12 +156,8 @@ jobs:
           EOF
 
       - name: GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v3
-        with:
-          name: Plumcast ${{ steps.apk.outputs.version }}
-          body_path: release-notes.md
-          make_latest: true
-          files: |
-            plumcast.apk
-            ${{ steps.apk.outputs.name }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APK: ${{ needs.apk.outputs.name }}
+          VERSION: ${{ needs.apk.outputs.version }}
+        run: gh release create "$GITHUB_REF_NAME" plumcast.apk "$APK" --repo "$GITHUB_REPOSITORY" --title "Plumcast $VERSION" --notes-file release-notes.md --latest
