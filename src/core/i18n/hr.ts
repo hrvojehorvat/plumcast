@@ -234,6 +234,7 @@ export const hr: Messages = {
   "settings.liveDelayHint": "TV uživo kasni malo iza prijenosa, pa kratki prekid (slaba veza ili drugi uređaj na tvom računu) ne zaustavlja sliku. Treba HLS: odabir kašnjenja prebacuje format streama uživo na HLS, Isključeno ga vraća na MPEG-TS.",
   "settings.liveDelay.off": "Isključeno",
   "settings.liveDelayNow": "Kasni {seconds} s iza prijenosa uživo.",
+  "settings.liveDelayNoHls": "Tvoj pružatelj nudi samo MPEG-TS, pa TV uživo radi bez kašnjenja.",
   "settings.buffer": "Međuspremnik za filmove",
   "settings.bufferHint": "Koliko se filma, epizode ili snimke učitava unaprijed dok gledaš. Auto bira za svaki video prema brzini veze i veličini videa: što manje, a više kad je veza sporija nego što video treba. Veći međuspremnik rjeđe zastaje i nastavlja učitavati tijekom pauze; manji nakon zastoja brže nastavlja i troši manje memorije.",
   "settings.bufferLast": "Zadnji video: {level}",

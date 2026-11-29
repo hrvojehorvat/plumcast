@@ -234,6 +234,7 @@ export const de: Messages = {
   "settings.liveDelayHint": "Live-TV läuft etwas hinter live, damit ein kurzer Abbruch (schwache Verbindung oder ein anderes Gerät mit deinem Konto) das Bild nicht anhält. Braucht HLS: Eine Verzögerung stellt das Live-Stream-Format auf HLS, Aus wieder auf MPEG-TS.",
   "settings.liveDelay.off": "Aus",
   "settings.liveDelayNow": "Läuft {seconds} s hinter live.",
+  "settings.liveDelayNoHls": "Dein Anbieter bietet nur MPEG-TS an, daher läuft Live-TV ohne Verzögerung.",
   "settings.buffer": "Film-Puffer",
   "settings.bufferHint": "Wie viel von einem Film, einer Folge oder einer Wiederholung beim Schauen vorausgeladen wird. Auto wählt für jedes Video passend zur Verbindung und zur Größe des Videos: so wenig wie möglich, mehr wenn die Verbindung langsamer ist, als das Video braucht. Ein größerer Puffer stockt seltener und lädt in der Pause weiter; ein kleinerer läuft nach einem Stopp schneller weiter und braucht weniger Speicher.",
   "settings.bufferLast": "Letztes Video: {level}",

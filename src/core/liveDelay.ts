@@ -21,6 +21,12 @@ export function isLiveDelay(value: unknown): value is LiveDelay {
   return typeof value === 'string' && (LIVE_DELAYS as readonly string[]).includes(value);
 }
 
+/** Stored settings, made consistent: an unknown delay is Off, and any delay means HLS. */
+export function normalizeLive(format: unknown, delay: unknown): { liveDelay: LiveDelay; streamFormat: StreamFormat } {
+  const liveDelay = isLiveDelay(delay) ? delay : DEFAULT_LIVE_DELAY;
+  return { liveDelay, streamFormat: format === 'm3u8' || liveDelay !== 'off' ? 'm3u8' : 'ts' };
+}
+
 /** Choosing a delay: any delay needs HLS; Off goes back to MPEG-TS. */
 export function prefsForDelay(delay: LiveDelay): { liveDelay: LiveDelay; streamFormat: StreamFormat } {
   return { liveDelay: delay, streamFormat: delay === 'off' ? 'ts' : 'm3u8' };

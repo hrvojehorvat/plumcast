@@ -4,9 +4,10 @@ import { StyleSheet, View } from 'react-native';
 import { BUFFER_CHOICES, type BufferChoice } from '../core/buffer';
 import type { Lang } from '../core/i18n';
 import { LIVE_DELAYS, liveDelayMs, prefsForDelay, prefsForFormat, type LiveDelay } from '../core/liveDelay';
-import type { StreamFormat } from '../core/streams';
+import { allowedFormat, type StreamFormat } from '../core/streams';
 import { clearGuideCache } from '../data/guide';
 import { setPrefs, usePrefs } from '../data/prefs';
+import { activePlaylist, usePlaylists } from '../data/store';
 import { lastBufferLevel } from '../player/useBufferLevel';
 import { Button } from '../ui/Button';
 import { useI18n } from '../ui/i18n';
@@ -42,6 +43,9 @@ export function LanguageSettings() {
 export function PlaybackSettings() {
   const { t } = useI18n();
   const { streamFormat, liveDelay, liveStats, playbackStats, movieBuffer } = usePrefs();
+  // The delay needs HLS; an Xtream account that offers only MPEG-TS plays live without it.
+  const playlist = activePlaylist(usePlaylists());
+  const hlsOffered = allowedFormat('m3u8', playlist?.account?.allowedFormats) === 'm3u8';
   return (
     <View style={styles.section}>
       <Label>{t('settings.playback')}</Label>
@@ -66,7 +70,9 @@ export function PlaybackSettings() {
           onChange={(v) => void setPrefs(prefsForDelay(v))}
         />
         {liveDelay !== 'off' ? (
-          <Text size={13} color={colors.textMuted}>{t('settings.liveDelayNow', { seconds: liveDelayMs(liveDelay) / 1000 })}</Text>
+          <Text size={13} color={colors.textMuted}>
+            {hlsOffered ? t('settings.liveDelayNow', { seconds: liveDelayMs(liveDelay) / 1000 }) : t('settings.liveDelayNoHls')}
+          </Text>
         ) : null}
         {/* Live stats belong to the live delay: nested under it, usable only while a delay is on. */}
         <View style={styles.nested}>

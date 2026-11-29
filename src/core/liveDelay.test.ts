@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isLiveDelay, liveBuffer, liveDelayMs, prefsForDelay, prefsForFormat } from './liveDelay';
+import { isLiveDelay, liveBuffer, liveDelayMs, normalizeLive, prefsForDelay, prefsForFormat } from './liveDelay';
 
 describe('live delay', () => {
   it('maps the levels to seconds behind live, Maximum below the 60 s window', () => {
@@ -28,5 +28,12 @@ describe('live delay', () => {
   it('accepts only known levels', () => {
     expect(isLiveDelay('medium')).toBe(true);
     expect(isLiveDelay('huge')).toBe(false);
+  });
+
+  it('makes stored settings consistent: unknown delay → Off, any delay → HLS', () => {
+    expect(normalizeLive('ts', 'medium')).toEqual({ liveDelay: 'medium', streamFormat: 'm3u8' });
+    expect(normalizeLive('m3u8', 'off')).toEqual({ liveDelay: 'off', streamFormat: 'm3u8' });
+    expect(normalizeLive('ts', 'huge')).toEqual({ liveDelay: 'off', streamFormat: 'ts' });
+    expect(normalizeLive(undefined, undefined)).toEqual({ liveDelay: 'off', streamFormat: 'ts' });
   });
 });

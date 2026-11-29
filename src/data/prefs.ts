@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { DEFAULT_BUFFER_CHOICE, isBufferChoice, type BufferChoice } from '../core/buffer';
 import { LANGS, type Lang } from '../core/i18n';
-import { DEFAULT_LIVE_DELAY, isLiveDelay, type LiveDelay } from '../core/liveDelay';
+import { DEFAULT_LIVE_DELAY, normalizeLive, type LiveDelay } from '../core/liveDelay';
 import type { StreamFormat } from '../core/streams';
 import { getSetting, setSetting } from './db';
 
@@ -71,13 +71,13 @@ export async function setPrefs(patch: Partial<Prefs>) {
 
 function sanitize(p: Prefs): Prefs {
   const offset = Math.round(Number(p.epgOffsetHours) || 0);
-  const liveDelay = isLiveDelay(p.liveDelay) ? p.liveDelay : DEFAULT_LIVE_DELAY;
+  const live = normalizeLive(p.streamFormat, p.liveDelay);
   return {
     epgOffsetHours: Math.max(-EPG_OFFSET_LIMIT, Math.min(EPG_OFFSET_LIMIT, offset)),
     clock24: p.clock24 !== false,
     lang: p.lang && LANGS.includes(p.lang) ? p.lang : null,
-    streamFormat: p.streamFormat === 'm3u8' || liveDelay !== 'off' ? 'm3u8' : 'ts',
-    liveDelay,
+    streamFormat: live.streamFormat,
+    liveDelay: live.liveDelay,
     playbackStats: p.playbackStats === true,
     liveStats: p.liveStats === true,
     movieBuffer: isBufferChoice(p.movieBuffer) ? p.movieBuffer : DEFAULT_BUFFER_CHOICE,
