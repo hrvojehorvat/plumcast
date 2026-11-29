@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useLockSpatialNavigation } from 'react-tv-space-navigation';
 import { formatDay } from '../core/format';
-import { findReplay } from '../data/catchup';
-import { useNow } from '../data/epg';
+import { nextReplay, replayReachedEnd } from '../core/catchup';
+import { findReplay, useArchive } from '../data/catchup';
+import { useNow, useNowNext } from '../data/epg';
 import { usePlaylists } from '../data/store';
 import { recordSpeed } from '../data/netSpeed';
 import { usePrefs } from '../data/prefs';
@@ -92,6 +93,14 @@ export function ReplayPlayer({ session, replay }: { session: LiveSession; replay
   const [paused, setPaused] = useState(false);
 
   const position = from + (status.base === null ? 0 : Math.max(0, status.seconds - status.base) * 1000);
+  // The furthest position played since this stream started at `from`. Where the stream stopped is decided by
+  // this: a player can report 0 (or jump back) as a stream ends, and the end then looked like an early drop,
+  // which replayed the programme from its start.
+  const reached = useRef({ from, at: from });
+  const furthest = () => (reached.current.from === from ? Math.max(reached.current.at, position) : position);
+  // What follows this programme on the channel: catch-up plays on like TV (src/core/catchup.ts nextReplay).
+  const archive = useArchive(playlist, channel);
+  const onNow = useNowNext(playlist, channel.id)?.now ?? null;
   const [target, setTarget] = useState<number | null>(null);
   const presses = useRef(0);
   const barRects = useRef<(ButtonRect | undefined)[]>([]);
@@ -150,7 +159,7 @@ export function ReplayPlayer({ session, replay }: { session: LiveSession; replay
 
   const onError = () => {
     // Dropped after playing a while: carry on from here (a new link) instead of the old start.
-    const resumeAt = clampSeek(position, programme, Date.now());
+    const resumeAt = clampSeek(furthest(), programme, Date.now());
     if (status.playing && resumeAt - from >= 60_000) {
       livePlayer.seek(resumeAt);
       return;
@@ -282,15 +291,30 @@ export function ReplayPlayer({ session, replay }: { session: LiveSession; replay
             // Stalled while playing: on Auto, maybe restart here with more buffer (the picture is frozen anyway).
             if (buffering && status.playing && watch.stall() && stepUp()) {
               watch.reset();
-              jump(position);
+              jump(furthest());
             }
           }}
-          onProgress={(seconds) => update((p) => (Math.floor(seconds) === Math.floor(p.seconds) && p.base !== null ? {} : { seconds, base: p.base ?? seconds }))}
+          onProgress={(seconds) => {
+            const at = from + (status.base === null ? 0 : Math.max(0, seconds - status.base) * 1000);
+            reached.current = reached.current.from === from ? { from, at: Math.max(reached.current.at, at) } : { from, at };
+            update((p) => (Math.floor(seconds) === Math.floor(p.seconds) && p.base !== null ? {} : { seconds, base: p.base ?? seconds }));
+          }}
           onEnd={() => {
+            const now = Date.now();
             // Stopping well before the programme's end is a dropped stream (or the provider's
             // short filler clip when there is no recording), not the end.
-            if (Math.min(programme.end, Date.now()) - position > 2 * 60_000) {
+            if (!replayReachedEnd(furthest(), programme, now)) {
               onError();
+              return;
+            }
+            // The end: on to the next programme like TV, or live once the replay caught up with now.
+            const next = nextReplay(channel, programme, archive ?? [], onNow, now);
+            if (next) {
+              livePlayer.openReplay(session.playlistId, session.list, channel, next);
+              return;
+            }
+            if (programme.end > now) {
+              livePlayer.goLive();
               return;
             }
             update({ ended: true, playing: false });

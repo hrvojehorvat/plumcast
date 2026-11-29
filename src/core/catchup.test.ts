@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canReplay, canRestart, catchupUrl, channelTwinKey, replaySources, fillTemplate, m3uCatchupUrl, replayable, replayDays, xtreamCatchupUrl, zonedParts, DAY_MS, DEFAULT_ARCHIVE_DAYS } from './catchup';
+import { canReplay, canRestart, catchupUrl, nextReplay, replayReachedEnd, channelTwinKey, replaySources, fillTemplate, m3uCatchupUrl, replayable, replayDays, xtreamCatchupUrl, zonedParts, DAY_MS, DEFAULT_ARCHIVE_DAYS } from './catchup';
 import type { Programme } from './epg';
 
 const login = { server: 'http://tv.example:8080', username: 'me', password: 'p@ss' };
@@ -134,5 +134,33 @@ describe('copies of a channel', () => {
     expect(replaySources(hd, list).map((c) => c.id)).toEqual(['81']);
     expect(replaySources(rtl, list).map((c) => c.id)).toEqual(['7040']);
     expect(replaySources(fhd, list, '80').map((c) => c.id)).toEqual(['80', '81']);
+  });
+});
+
+describe('catch-up plays on like TV', () => {
+  const H = 3_600_000;
+  const t0 = now - 6 * H;
+  const a = prog(t0, t0 + H);
+  const b = prog(t0 + H, t0 + 2 * H);
+  const c = prog(t0 + 2 * H, t0 + 3 * H);
+  const onNow = prog(now - 20 * 60_000, now + 40 * 60_000);
+
+  it('goes on with the next recorded programme of the channel', () => {
+    expect(nextReplay(channel, a, [c, b, a], onNow, now)).toEqual(b);
+  });
+
+  it('goes on with the programme on now when no recorded one follows', () => {
+    expect(nextReplay(channel, c, [c, b, a], onNow, now)).toEqual(onNow);
+  });
+
+  it('has nothing next after the programme on now', () => {
+    expect(nextReplay(channel, onNow, [c, b, a], onNow, now)).toBeNull();
+  });
+
+  it('calls a replay ended by the furthest position reached, not where the player says it is', () => {
+    expect(replayReachedEnd(a.end - 30_000, a, now)).toBe(true);
+    expect(replayReachedEnd(a.start + 5 * 60_000, a, now)).toBe(false);
+    // On now: the end is now, not the programme's end.
+    expect(replayReachedEnd(now - 60_000, onNow, now)).toBe(true);
   });
 });

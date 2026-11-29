@@ -47,6 +47,29 @@ export function canRestart(channel: ReplayChannel, programme: Programme, now: nu
   return replayDays(channel) > 0 && programme.start <= now && now < programme.end;
 }
 
+/** A replay that stopped this close to its programme's end (or to now, for one still on) reached the end. */
+export const REPLAY_END_MARGIN_MS = 2 * 60_000;
+
+/**
+ * Whether a replay reached its end. `reached` is the furthest position played: a player can report 0 (or jump
+ * back) as the stream ends, and the end must not look like an early drop then (that replayed it from the start).
+ */
+export function replayReachedEnd(reached: number, programme: Pick<Programme, 'end'>, now: number): boolean {
+  return Math.min(programme.end, now) - reached <= REPLAY_END_MARGIN_MS;
+}
+
+/**
+ * Catch-up plays on like TV: after a programme, the next one of the channel from its start. That is the next
+ * recorded one, or the one on now (watched from its start). Null = nothing follows yet.
+ */
+export function nextReplay(channel: ReplayChannel, programme: Pick<Programme, 'start' | 'end'>, archive: readonly Programme[], onNow: Programme | null, now: number): Programme | null {
+  const later = archive
+    .filter((p) => p.start > programme.start && p.start >= programme.end - 60_000 && canReplay(channel, p, now))
+    .sort((a, b) => a.start - b.start)[0];
+  if (later) return later;
+  return onNow && onNow.start > programme.start && canRestart(channel, onNow, now) ? onNow : null;
+}
+
 /** Replayable programmes, newest first. */
 export function replayable(channel: ReplayChannel, programmes: readonly Programme[], now: number): Programme[] {
   return programmes.filter((p) => canReplay(channel, p, now)).sort((a, b) => b.start - a.start);
