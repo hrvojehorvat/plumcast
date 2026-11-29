@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { codecName, EMPTY_STATS, mbps, statsLines } from './playbackStats';
+import { codecName, EMPTY_STATS, liveStatsLines, mbps, statsLines } from './playbackStats';
 
 describe('playback stats', () => {
   it('names common codecs', () => {
@@ -39,5 +39,16 @@ describe('playback stats', () => {
   it('shows no buffer for live streams (no length, so the reported value is nonsense)', () => {
     expect(statsLines({ ...EMPTY_STATS, bufferedS: 9e14 })[2]).toBe('Buffer – · Stalls 0');
     expect(statsLines({ ...EMPTY_STATS, bufferedS: -3 })[2]).toBe('Buffer – · Stalls 0');
+  });
+});
+
+describe('liveStatsLines', () => {
+  it('shows the reserve against the delay, stalls and drops', () => {
+    const lines = liveStatsLines({ ...EMPTY_STATS, width: 1920, height: 1080, codec: 'avc1.64002a', networkBps: 9_000_000, streamBps: 5_200_000, bufferedS: 28.44, stalls: 1 }, 30, 2);
+    expect(lines).toEqual(['1920×1080 · H.264', 'Net 9.0 Mb/s · Stream 5.2 Mb/s', 'Reserve 28.4 s / 30 s · Stalls 1 · Drops 2']);
+  });
+
+  it('shows a dash before anything is measured', () => {
+    expect(liveStatsLines({ ...EMPTY_STATS, bufferedS: Number.NaN }, 15, 0)[2]).toBe('Reserve – / 15 s · Stalls 0 · Drops 0');
   });
 });

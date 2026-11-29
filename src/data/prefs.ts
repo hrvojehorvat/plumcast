@@ -17,8 +17,10 @@ export interface Prefs {
   streamFormat: StreamFormat;
   /** How far behind live, live TV plays (src/core/liveDelay.ts); any delay means HLS. */
   liveDelay: LiveDelay;
-  /** Shows resolution, download speed, buffer and stalls in a corner of the player (Android). */
+  /** Movie stats: resolution, download speed, buffer and stalls in a corner of movies, episodes and replays (Android). */
   playbackStats: boolean;
+  /** Live stats: the reserve behind live, drops, speed and picture in a corner of live TV; only while a live delay is on. */
+  liveStats: boolean;
   /** How far movies, episodes and replays load ahead: Auto or a fixed level (src/core/buffer.ts). */
   movieBuffer: BufferChoice;
   /** Updates the TV guide by itself when the app is idle; off = only the Update button and Plum. */
@@ -26,7 +28,7 @@ export interface Prefs {
 }
 
 export const EPG_OFFSET_LIMIT = 12;
-const DEFAULTS: Prefs = { epgOffsetHours: 0, clock24: true, lang: null, streamFormat: 'ts', liveDelay: DEFAULT_LIVE_DELAY, playbackStats: false, movieBuffer: DEFAULT_BUFFER_CHOICE, guideAuto: true };
+const DEFAULTS: Prefs = { epgOffsetHours: 0, clock24: true, lang: null, streamFormat: 'ts', liveDelay: DEFAULT_LIVE_DELAY, playbackStats: false, liveStats: false, movieBuffer: DEFAULT_BUFFER_CHOICE, guideAuto: true };
 const KEY = 'prefs';
 
 let prefs: Prefs = DEFAULTS;
@@ -77,6 +79,7 @@ function sanitize(p: Prefs): Prefs {
     streamFormat: p.streamFormat === 'm3u8' || liveDelay !== 'off' ? 'm3u8' : 'ts',
     liveDelay,
     playbackStats: p.playbackStats === true,
+    liveStats: p.liveStats === true,
     movieBuffer: isBufferChoice(p.movieBuffer) ? p.movieBuffer : DEFAULT_BUFFER_CHOICE,
     guideAuto: p.guideAuto !== false,
   };

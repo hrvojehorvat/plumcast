@@ -47,12 +47,14 @@ interface Playback {
   failed: boolean;
   /** The picture was on and the stream dropped: reconnecting quietly. */
   reconnecting: boolean;
+  /** Drops since the channel opened, for the live stats. */
+  drops: number;
 }
-const freshPlayback = (url: string | null): Playback => ({ url, attempt: 0, playing: false, buffering: false, failed: false, reconnecting: false });
+const freshPlayback = (url: string | null): Playback => ({ url, attempt: 0, playing: false, buffering: false, failed: false, reconnecting: false, drops: 0 });
 
 function LivePlayer({ session }: { session: LiveSession }) {
   const { t } = useI18n();
-  const { playbackStats, liveDelay } = usePrefs();
+  const { liveStats, liveDelay } = usePrefs();
   const { list: playlistList } = usePlaylists();
   const playlist = playlistList.find((p) => p.id === session.playlistId) ?? null;
   const channel = session.current;
@@ -144,7 +146,7 @@ function LivePlayer({ session }: { session: LiveSession }) {
       showOverlay();
       return;
     }
-    update({ playing: false, reconnecting: reconnect.policy.hasPlayed() });
+    update({ playing: false, reconnecting: reconnect.policy.hasPlayed(), drops: status.drops + 1 });
     retryTimer.current = setTimeout(() => {
       retryTimer.current = undefined;
       update({ attempt: status.attempt + 1 });
@@ -195,7 +197,8 @@ function LivePlayer({ session }: { session: LiveSession }) {
     ...(replayDays(channel) > 0 ? [{ key: 'archive', icon: 'archive' as const, label: t('player.catchup'), run: openArchive }] : []),
     { key: 'down', icon: 'up' as const, label: t('player.channelDown'), run: () => livePlayer.step(-1) },
     { key: 'up', icon: 'down' as const, label: t('player.channelUp'), run: () => livePlayer.step(1) },
-    ...statsActions(playbackStats, t),
+    // Live stats come with the live delay: no delay (or no HLS link), no stats button.
+    ...(reserve ? statsActions(liveStats, t, 'liveStats') : []),
     { key: 'close', icon: 'close' as const, label: t('player.close'), run: livePlayer.close },
   ];
 
@@ -301,6 +304,7 @@ function LivePlayer({ session }: { session: LiveSession }) {
           key={`${url}#${status.attempt}`}
           url={url}
           liveBuffer={reserve}
+          liveDrops={status.drops}
           style={StyleSheet.absoluteFill}
           onBandwidth={(bps) => recordSpeed(session.playlistId, bps)}
           onPlaying={() => {

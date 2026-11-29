@@ -12,10 +12,23 @@ type Props<T extends string> = {
   compact?: boolean;
   onFocus?: () => void;
   onBlur?: () => void;
+  /** Greyed out and left out of the remote's focus (its parent setting is off). */
+  disabled?: boolean;
 };
 
 /** A row of exclusive choices (Xtream / M3U link / M3U file). */
-export function Segmented<T extends string>({ options, value, onChange, compact, onFocus, onBlur }: Props<T>) {
+export function Segmented<T extends string>({ options, value, onChange, compact, onFocus, onBlur, disabled }: Props<T>) {
+  if (disabled) {
+    return (
+      <View style={[compact ? { ...styles.row, ...styles.rowCompact } : styles.row, styles.disabled]} accessibilityState={{ disabled: true }}>
+        {options.map((option) => (
+          <View key={option.value} style={[styles.item, compact && styles.itemCompact, option.value === value && styles.selected]}>
+            <Text weight="semibold" size={compact ? 12 : 14} color={colors.textMuted}>{option.label}</Text>
+          </View>
+        ))}
+      </View>
+    );
+  }
   return (
     <SpatialNavigationView direction="horizontal" style={compact ? { ...styles.row, ...styles.rowCompact } : styles.row}>
       {options.map((option) => {
@@ -43,4 +56,5 @@ const styles = StyleSheet.create({
   itemCompact: { height: 30, paddingHorizontal: 10 },
   selected: { backgroundColor: colors.accentSoft },
   focused: { borderColor: colors.focusRing },
+  disabled: { opacity: 0.4 },
 });

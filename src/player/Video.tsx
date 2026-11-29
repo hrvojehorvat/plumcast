@@ -46,9 +46,12 @@ function liveBufferConfig(b: LiveBuffer): BufferConfig {
 const BANDWIDTH_SETTLE_MS = 5_000;
 
 /** Android / Fire TV playback through Media3 (ExoPlayer): HLS, MPEG-TS, MP4, MKV. */
-export function Video({ url, live = true, muted, paused, style, onPlaying, onBuffering, onError, onProgress, onEnd, startAt, seek, onDuration, onBandwidth, buffer, headStart, averageBps, liveBuffer }: VideoProps) {
+export function Video({ url, live = true, muted, paused, style, onPlaying, onBuffering, onError, onProgress, onEnd, startAt, seek, onDuration, onBandwidth, buffer, headStart, averageBps, liveBuffer, liveDrops }: VideoProps) {
   const ref = useRef<VideoRef>(null);
-  const { playbackStats, movieBuffer } = usePrefs();
+  const prefs = usePrefs();
+  const { movieBuffer } = prefs;
+  // Live stats belong to the live delay, movie stats to the movie buffer (Settings → Playback).
+  const playbackStats = live ? prefs.liveStats && !!liveBuffer : prefs.playbackStats;
   // For the stats: whether Auto chose this stream's level or Settings fixed it (as when the stream started).
   const [bufferMode] = useState(() => (movieBuffer === 'auto' ? 'auto' : 'fixed'));
   // Read once per stream: a new buffer would restart the player mid-video.
@@ -120,7 +123,14 @@ export function Video({ url, live = true, muted, paused, style, onPlaying, onBuf
         }}
         onError={(e) => onError?.(e.error.errorString ?? e.error.localizedDescription ?? 'Playback error')}
       />
-      {playbackStats ? <Stats stats={stats} level={live ? null : `${buffer ?? 'small'}, ${bufferMode}`} averageBps={live ? null : (averageBps ?? null)} /> : null}
+      {playbackStats ? (
+        <Stats
+          stats={stats}
+          level={live ? null : `${buffer ?? 'small'}, ${bufferMode}`}
+          averageBps={live ? null : (averageBps ?? null)}
+          live={live && liveBuffer ? { targetS: liveBuffer.targetOffsetMs / 1000, drops: liveDrops ?? 0 } : null}
+        />
+      ) : null}
     </View>
   );
 }

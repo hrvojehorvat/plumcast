@@ -12,9 +12,10 @@ export type Action = { key: string; icon: IconName; label: string; run: () => vo
  * next video). Last before Close in the button row: reachable with ◀/▶, out of the way. Android only: the
  * browser player has no stats. Pass the current setting (usePrefs) so the label follows it.
  */
-export function statsActions(on: boolean, t: (key: 'player.showStats' | 'player.hideStats') => string): Action[] {
+/** The player's Show/Hide stats button; `which` = the stats of that player (live TV or movies). */
+export function statsActions(on: boolean, t: (key: 'player.showStats' | 'player.hideStats') => string, which: 'playbackStats' | 'liveStats' = 'playbackStats'): Action[] {
   if (Platform.OS === 'web') return [];
-  return [{ key: 'stats', icon: 'stats', filled: false, label: t(on ? 'player.hideStats' : 'player.showStats'), run: () => void setPrefs({ playbackStats: !getPrefs().playbackStats }) }];
+  return [{ key: 'stats', icon: 'stats', filled: false, label: t(on ? 'player.hideStats' : 'player.showStats'), run: () => void setPrefs({ [which]: !getPrefs()[which] }) }];
 }
 
 /**

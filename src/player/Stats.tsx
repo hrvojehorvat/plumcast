@@ -1,5 +1,5 @@
 import { StyleSheet, View } from 'react-native';
-import { statsLines, type PlaybackStats } from '../core/playbackStats';
+import { liveStatsLines, statsLines, type PlaybackStats } from '../core/playbackStats';
 import { Text } from '../ui/Text';
 
 /**
@@ -7,10 +7,11 @@ import { Text } from '../ui/Text';
  * without a box, so the film stays visible; a dark outline keeps it readable on light, dark and colourful
  * pictures alike. Never in the way of the controls.
  */
-export function Stats({ stats, level, averageBps }: { stats: PlaybackStats; level: string | null; averageBps: number | null }) {
+export function Stats({ stats, level, averageBps, live }: { stats: PlaybackStats; level: string | null; averageBps: number | null; live?: { targetS: number; drops: number } | null }) {
+  const lines = live ? liveStatsLines(stats, live.targetS, live.drops) : statsLines(stats, level, averageBps);
   return (
     <View style={styles.box} pointerEvents="none">
-      {statsLines(stats, level, averageBps).map((line, i) => (
+      {lines.map((line, i) => (
         <Text key={i} size={8} weight="medium" color="rgba(255,255,255,0.85)" style={styles.line}>{line}</Text>
       ))}
     </View>

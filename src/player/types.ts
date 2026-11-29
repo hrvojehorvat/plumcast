@@ -35,4 +35,6 @@ export interface VideoProps {
   averageBps?: number | null;
   /** Live: play behind live with this reserve (src/core/liveDelay.ts); fixed for the stream. Null = at the live edge. */
   liveBuffer?: LiveBuffer | null;
+  /** Live: drops since the channel opened (each reconnected), for the live stats. */
+  liveDrops?: number;
 }

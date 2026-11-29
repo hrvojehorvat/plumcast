@@ -41,7 +41,7 @@ export function LanguageSettings() {
 /** Settings → Playback: how Xtream live channels are requested. */
 export function PlaybackSettings() {
   const { t } = useI18n();
-  const { streamFormat, liveDelay, playbackStats, movieBuffer } = usePrefs();
+  const { streamFormat, liveDelay, liveStats, playbackStats, movieBuffer } = usePrefs();
   return (
     <View style={styles.section}>
       <Label>{t('settings.playback')}</Label>
@@ -68,6 +68,22 @@ export function PlaybackSettings() {
         {liveDelay !== 'off' ? (
           <Text size={13} color={colors.textMuted}>{t('settings.liveDelayNow', { seconds: liveDelayMs(liveDelay) / 1000 })}</Text>
         ) : null}
+        {/* Live stats belong to the live delay: nested under it, usable only while a delay is on. */}
+        <View style={styles.nested}>
+          <Text weight="semibold" size={15} color={liveDelay === 'off' ? colors.textMuted : colors.text}>{t('settings.liveStats')}</Text>
+          <Text size={13} color={colors.textMuted} style={styles.hint}>
+            {liveDelay === 'off' ? t('settings.liveStatsNeedsDelay') : t('settings.liveStatsHint')}
+          </Text>
+          <Segmented<'off' | 'on'>
+            options={[
+              { value: 'off', label: t('settings.statsOff') },
+              { value: 'on', label: t('settings.statsOn') },
+            ]}
+            value={liveStats && liveDelay !== 'off' ? 'on' : 'off'}
+            onChange={(v) => void setPrefs({ liveStats: v === 'on' })}
+            disabled={liveDelay === 'off'}
+          />
+        </View>
       </View>
       <View style={styles.item}>
         <Text weight="semibold" size={16}>{t('settings.buffer')}</Text>
@@ -80,18 +96,19 @@ export function PlaybackSettings() {
         {movieBuffer === 'auto' && lastBufferLevel() ? (
           <Text size={13} color={colors.textMuted}>{t('settings.bufferLast', { level: t(`settings.buffer.${lastBufferLevel()!}`) })}</Text>
         ) : null}
-      </View>
-      <View style={styles.item}>
-        <Text weight="semibold" size={16}>{t('settings.stats')}</Text>
-        <Text size={13} color={colors.textMuted} style={styles.hint}>{t('settings.statsHint')}</Text>
-        <Segmented<'off' | 'on'>
-          options={[
-            { value: 'off', label: t('settings.statsOff') },
-            { value: 'on', label: t('settings.statsOn') },
-          ]}
-          value={playbackStats ? 'on' : 'off'}
-          onChange={(v) => void setPrefs({ playbackStats: v === 'on' })}
-        />
+        {/* Movie stats belong to the movie buffer: nested under it. */}
+        <View style={styles.nested}>
+          <Text weight="semibold" size={15}>{t('settings.stats')}</Text>
+          <Text size={13} color={colors.textMuted} style={styles.hint}>{t('settings.statsHint')}</Text>
+          <Segmented<'off' | 'on'>
+            options={[
+              { value: 'off', label: t('settings.statsOff') },
+              { value: 'on', label: t('settings.statsOn') },
+            ]}
+            value={playbackStats ? 'on' : 'off'}
+            onChange={(v) => void setPrefs({ playbackStats: v === 'on' })}
+          />
+        </View>
       </View>
     </View>
   );
@@ -137,5 +154,7 @@ const styles = StyleSheet.create({
   label: { letterSpacing: 1 },
   item: { gap: 8 },
   hint: { lineHeight: 18 },
+  // A setting that belongs to the one above: indented, joined to it by a thin accent line.
+  nested: { gap: 8, marginTop: 6, marginLeft: 8, paddingLeft: 20, borderLeftWidth: 2, borderLeftColor: colors.accentSoft },
   center: { alignItems: 'center' },
 });

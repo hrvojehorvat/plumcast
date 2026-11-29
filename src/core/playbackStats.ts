@@ -48,6 +48,19 @@ export function statsLines(s: PlaybackStats, level: string | null = null, averag
 }
 
 /**
+ * Live stats (with a live delay): picture; download vs stream; the reserve (video loaded ahead of the
+ * picture, which covers a drop) against the delay's target, stalls, and drops (each one reconnected).
+ */
+export function liveStatsLines(s: PlaybackStats, targetS: number, drops: number): string[] {
+  const picture = [s.width && s.height ? `${s.width}×${s.height}` : '', codecName(s.codec)].filter(Boolean).join(' · ');
+  return [
+    picture || '–',
+    `Net ${mbps(s.networkBps)} · Stream ${mbps(s.streamBps)}`,
+    `Reserve ${bufferText(s.bufferedS)} / ${Math.round(targetS)} s · Stalls ${s.stalls} · Drops ${drops}`,
+  ];
+}
+
+/**
  * Download speed ÷ the video's average, the number Auto buffer decides on (src/core/buffer.ts):
  * at least 1.1× keeps up, 0.8–1.1× is tight, below that stalls are certain.
  */
