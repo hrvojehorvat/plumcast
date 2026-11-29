@@ -160,16 +160,17 @@ function LivePlayer({ session }: { session: LiveSession }) {
 
   // The picture standing still: Media3 can wait forever on a connection that went quiet (an HLS playlist
   // that stops moving). A cut `.ts` stream ends cleanly instead, which onEnd catches.
-  const lastMoved = useRef({ at: 0, position: -1 });
+  const lastMoved = useRef({ at: 0, position: -1, seenMoving: false });
   const onProgress = (position: number) => {
-    if (position !== lastMoved.current.position) lastMoved.current = { at: Date.now(), position };
+    const last = lastMoved.current;
+    if (position !== last.position) lastMoved.current = { at: Date.now(), position, seenMoving: last.seenMoving || last.position !== -1 };
   };
   const dropRef = useLatest(onDrop);
   useEffect(() => {
     if (!status.playing || failed) return;
-    lastMoved.current = { at: Date.now(), position: -1 };
+    lastMoved.current = { at: Date.now(), position: -1, seenMoving: false };
     const id = setInterval(() => {
-      if (!finite.current && isStuck(Date.now(), lastMoved.current.at)) {
+      if (!finite.current && isStuck(Date.now(), lastMoved.current.at, lastMoved.current.seenMoving)) {
         if (__DEV__) console.warn('[player] live picture stuck');
         dropRef.current();
       }
@@ -322,7 +323,8 @@ function LivePlayer({ session }: { session: LiveSession }) {
           onError={onDrop}
           onEnd={onEnd}
           onDuration={(seconds) => {
-            if (seconds > 0 && Number.isFinite(seconds)) finite.current = true;
+            // Live HLS reports its window (~60 s) as a length: only a non-HLS link with a length is a file.
+            if (url && !isHlsUrl(url) && seconds > 0 && Number.isFinite(seconds)) finite.current = true;
           }}
         />
       ) : null}

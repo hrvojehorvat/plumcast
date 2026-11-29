@@ -3,6 +3,7 @@ import { ActivityIndicator, type ScrollView, StyleSheet, View } from 'react-nati
 import { SpatialNavigationScrollView, SpatialNavigationView, type SpatialNavigationNodeRef } from 'react-tv-space-navigation';
 import { aroundNow, type Programme } from '../core/epg';
 import { createLiveReconnect } from '../core/liveReconnect';
+import { isHlsUrl } from '../core/streams';
 import { findReplay, useArchive } from '../data/catchup';
 import { useNow, useProgrammes } from '../data/epg';
 import type { Channel } from '../data/live';
@@ -197,7 +198,8 @@ export function PreviewPane({
                 onEnd={replay ? undefined : () => !finite.current && onDrop()}
                 onDuration={(seconds) => {
                   // A file among the channels (some M3U lists) ends for real: no reconnect.
-                  if (seconds > 0 && Number.isFinite(seconds)) finite.current = true;
+                  // Live HLS reports its window as a length, so only a non-HLS link counts.
+                  if (!isHlsUrl(url) && seconds > 0 && Number.isFinite(seconds)) finite.current = true;
                 }}
                 onProgress={
                   replay

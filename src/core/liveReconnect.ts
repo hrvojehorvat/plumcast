@@ -39,7 +39,12 @@ export function createLiveReconnect() {
   };
 }
 
-/** Whether a playing live stream has stood still too long (lastMovedAt = when its position last moved). */
-export function isStuck(nowMs: number, lastMovedAt: number): boolean {
-  return nowMs - lastMovedAt >= STUCK_MS;
+/**
+ * Whether a playing live stream has stood still too long (lastMovedAt = when its position last moved).
+ * Only once its position was seen moving: some players report no progress for a live stream at all
+ * (Media3 with MPEG-TS, which has no length), and those must not count as stuck; their drops still
+ * arrive as an error or the stream's end.
+ */
+export function isStuck(nowMs: number, lastMovedAt: number, seenMoving: boolean): boolean {
+  return seenMoving && nowMs - lastMovedAt >= STUCK_MS;
 }

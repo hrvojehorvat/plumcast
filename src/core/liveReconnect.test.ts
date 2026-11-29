@@ -41,7 +41,11 @@ describe('live reconnect', () => {
   });
 
   it('calls a picture stuck after 10 s without progress', () => {
-    expect(isStuck(STUCK_MS - 1, 0)).toBe(false);
-    expect(isStuck(STUCK_MS, 0)).toBe(true);
+    expect(isStuck(STUCK_MS - 1, 0, true)).toBe(false);
+    expect(isStuck(STUCK_MS, 0, true)).toBe(true);
+  });
+
+  it('never calls a stream stuck whose position was never seen moving (no progress reports)', () => {
+    expect(isStuck(10 * STUCK_MS, 0, false)).toBe(false);
   });
 });
