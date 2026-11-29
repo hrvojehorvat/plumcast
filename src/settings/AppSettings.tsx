@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { BUFFER_CHOICES, type BufferChoice } from '../core/buffer';
 import type { Lang } from '../core/i18n';
+import { LIVE_DELAYS, liveDelayMs, prefsForDelay, prefsForFormat, type LiveDelay } from '../core/liveDelay';
 import type { StreamFormat } from '../core/streams';
 import { clearGuideCache } from '../data/guide';
 import { setPrefs, usePrefs } from '../data/prefs';
@@ -40,7 +41,7 @@ export function LanguageSettings() {
 /** Settings → Playback: how Xtream live channels are requested. */
 export function PlaybackSettings() {
   const { t } = useI18n();
-  const { streamFormat, playbackStats, movieBuffer } = usePrefs();
+  const { streamFormat, liveDelay, playbackStats, movieBuffer } = usePrefs();
   return (
     <View style={styles.section}>
       <Label>{t('settings.playback')}</Label>
@@ -53,8 +54,20 @@ export function PlaybackSettings() {
             { value: 'm3u8', label: 'HLS' },
           ]}
           value={streamFormat}
-          onChange={(v) => void setPrefs({ streamFormat: v })}
+          onChange={(v) => void setPrefs(prefsForFormat(v, liveDelay))}
         />
+      </View>
+      <View style={styles.item}>
+        <Text weight="semibold" size={16}>{t('settings.liveDelay')}</Text>
+        <Text size={13} color={colors.textMuted} style={styles.hint}>{t('settings.liveDelayHint')}</Text>
+        <Segmented<LiveDelay>
+          options={LIVE_DELAYS.map((d) => ({ value: d, label: t(d === 'off' ? 'settings.liveDelay.off' : `settings.buffer.${d}`) }))}
+          value={liveDelay}
+          onChange={(v) => void setPrefs(prefsForDelay(v))}
+        />
+        {liveDelay !== 'off' ? (
+          <Text size={13} color={colors.textMuted}>{t('settings.liveDelayNow', { seconds: liveDelayMs(liveDelay) / 1000 })}</Text>
+        ) : null}
       </View>
       <View style={styles.item}>
         <Text weight="semibold" size={16}>{t('settings.buffer')}</Text>

@@ -1,4 +1,5 @@
 import type { BufferLevel } from '../core/buffer';
+import type { LiveBuffer } from '../core/liveDelay';
 import type { ViewStyle } from 'react-native';
 
 export interface VideoProps {
@@ -32,4 +33,6 @@ export interface VideoProps {
   headStart?: boolean;
   /** Files: the average bitrate Auto buffer went by (provider or size ÷ length), for the stats. */
   averageBps?: number | null;
+  /** Live: play behind live with this reserve (src/core/liveDelay.ts); fixed for the stream. Null = at the live edge. */
+  liveBuffer?: LiveBuffer | null;
 }

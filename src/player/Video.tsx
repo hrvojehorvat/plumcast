@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import RNVideo, { BufferingStrategyType, type BufferConfig, type VideoRef } from 'react-native-video';
 import { fileBuffer, HEAD_START_MS, type BufferLevel } from '../core/buffer';
+import type { LiveBuffer } from '../core/liveDelay';
 import { EMPTY_STATS, type PlaybackStats } from '../core/playbackStats';
 import { usePrefs } from '../data/prefs';
 import { Stats } from './Stats';
@@ -26,17 +27,33 @@ function fileBufferConfig(level: BufferLevel, headStart: boolean): BufferConfig 
   };
 }
 
+/**
+ * Live with a delay (HLS): start that far behind live and keep it, drifting by playing 3 % slower or faster
+ * rather than jumping. The reserve is everything between the picture and the live edge. A piece that fails
+ * to load is retried (source.minLoadRetryCount) while the reserve plays, so a short cut never shows.
+ */
+function liveBufferConfig(b: LiveBuffer): BufferConfig {
+  return {
+    minBufferMs: b.aheadMs,
+    maxBufferMs: b.aheadMs,
+    bufferForPlaybackMs: 2_500,
+    bufferForPlaybackAfterRebufferMs: 5_000,
+    live: { targetOffsetMs: b.targetOffsetMs, minOffsetMs: b.minOffsetMs, maxOffsetMs: b.maxOffsetMs, minPlaybackSpeed: 0.97, maxPlaybackSpeed: 1.03 },
+  };
+}
+
 /** Media3's first speed reports are its built-in guess, not a measurement: ignored for this long. */
 const BANDWIDTH_SETTLE_MS = 5_000;
 
 /** Android / Fire TV playback through Media3 (ExoPlayer): HLS, MPEG-TS, MP4, MKV. */
-export function Video({ url, live = true, muted, paused, style, onPlaying, onBuffering, onError, onProgress, onEnd, startAt, seek, onDuration, onBandwidth, buffer, headStart, averageBps }: VideoProps) {
+export function Video({ url, live = true, muted, paused, style, onPlaying, onBuffering, onError, onProgress, onEnd, startAt, seek, onDuration, onBandwidth, buffer, headStart, averageBps, liveBuffer }: VideoProps) {
   const ref = useRef<VideoRef>(null);
   const { playbackStats, movieBuffer } = usePrefs();
   // For the stats: whether Auto chose this stream's level or Settings fixed it (as when the stream started).
   const [bufferMode] = useState(() => (movieBuffer === 'auto' ? 'auto' : 'fixed'));
   // Read once per stream: a new buffer would restart the player mid-video.
-  const [bufferConfig] = useState(() => (live ? undefined : fileBufferConfig(buffer ?? 'small', headStart ?? false)));
+  const [bufferConfig] = useState(() => (live ? (liveBuffer ? liveBufferConfig(liveBuffer) : undefined) : fileBufferConfig(buffer ?? 'small', headStart ?? false)));
+  const [loadRetries] = useState(() => (live && liveBuffer ? liveBuffer.loadRetries : undefined));
   const [stats, setStats] = useState<PlaybackStats>(EMPTY_STATS);
   const started = useRef(false);
   const [mountedAt] = useState(() => Date.now());
@@ -57,6 +74,7 @@ export function Video({ url, live = true, muted, paused, style, onPlaying, onBuf
           uri: url,
           startPosition: startAt && startAt > 0 ? Math.round(startAt * 1000) : undefined,
           bufferConfig,
+          minLoadRetryCount: loadRetries,
         }}
         bufferingStrategy={live ? undefined : BufferingStrategyType.DEPENDING_ON_MEMORY}
         style={StyleSheet.absoluteFill}

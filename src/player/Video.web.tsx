@@ -23,7 +23,7 @@ mpegts.LoggingControl.applyConfig({
  * Browser playback (dev testing). MPEG-TS goes through mpegts.js, HLS through hls.js (or
  * natively in Safari); both feed a plain <video> via Media Source Extensions.
  */
-export function Video({ url, muted, live = true, paused, style, onPlaying, onBuffering, onError, onProgress, onEnd, startAt, seek, onDuration }: VideoProps) {
+export function Video({ url, muted, live = true, paused, style, onPlaying, onBuffering, onError, onProgress, onEnd, startAt, seek, onDuration, liveBuffer }: VideoProps) {
   const ref = useRef<HTMLVideoElement>(null);
   const callbacks = useLatest({ onPlaying, onBuffering, onError, onProgress, onEnd, onDuration });
   const pausedRef = useLatest(paused);
@@ -66,9 +66,32 @@ export function Video({ url, muted, live = true, paused, style, onPlaying, onBuf
         player.destroy();
       };
     } else if (kind === 'hls' && Hls.isSupported()) {
-      const hls = new Hls({ lowLatencyMode: false });
+      // Live with a delay: start that far behind live, load up to the edge, and keep retrying a failed piece
+      // while the reserve plays (src/core/liveDelay.ts).
+      const delay = live && liveBuffer ? liveBuffer : null;
+      const retry = { maxNumRetry: delay?.loadRetries ?? 4, retryDelayMs: 1000, maxRetryDelayMs: 5000 };
+      // Xtream servers give each piece a new link on every playlist reload (a token in the path); hls.js
+      // takes that for a broken playlist and stops. The piece numbers stay right, so carry on.
+      const hls = new Hls(
+        delay
+          ? {
+              lowLatencyMode: false,
+              ignorePlaylistParsingErrors: true,
+              liveSyncDuration: delay.targetOffsetMs / 1000,
+              liveMaxLatencyDuration: delay.maxOffsetMs / 1000,
+              maxLiveSyncPlaybackRate: 1.03,
+              maxBufferLength: delay.aheadMs / 1000,
+              fragLoadPolicy: { default: { maxTimeToFirstByteMs: 10_000, maxLoadTimeMs: 20_000, timeoutRetry: retry, errorRetry: retry } },
+              playlistLoadPolicy: { default: { maxTimeToFirstByteMs: 10_000, maxLoadTimeMs: 20_000, timeoutRetry: retry, errorRetry: retry } },
+            }
+          : { lowLatencyMode: false, ignorePlaylistParsingErrors: true },
+      );
       hls.on(Hls.Events.ERROR, (_e, data) => {
-        if (data.fatal) fail(`${data.type}: ${data.details}`);
+        if (!data.fatal) return;
+        // The reason (e.g. "no EXTM3U delimiter") and what the server sent: the error alone says too little.
+        const xhr = data.networkDetails instanceof XMLHttpRequest ? data.networkDetails : null;
+        const body = xhr && typeof xhr.responseText === 'string' ? xhr.responseText.slice(0, 200) : '';
+        fail(`${data.type}: ${data.details} ${data.reason ?? data.error?.message ?? ''} ${body ? `body: ${JSON.stringify(body)}` : ''}`);
       });
       hls.loadSource(src);
       hls.attachMedia(el);
@@ -117,7 +140,7 @@ export function Video({ url, muted, live = true, paused, style, onPlaying, onBuf
       el.removeEventListener('loadedmetadata', onMeta);
       destroy();
     };
-  }, [url, live, callbacks, pausedRef, startRef]);
+  }, [url, live, callbacks, pausedRef, startRef, liveBuffer]);
 
   useEffect(() => {
     const el = ref.current;

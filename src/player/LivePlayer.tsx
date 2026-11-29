@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useLockSpatialNavigation } from 'react-tv-space-navigation';
 import { replayDays } from '../core/catchup';
+import { liveBuffer } from '../core/liveDelay';
 import { createLiveReconnect, isStuck } from '../core/liveReconnect';
 import { useTimeFormat } from '../ui/useTimeFormat';
 import { addRecent, channelByNumber, setFavorite } from '../data/live';
@@ -50,7 +51,7 @@ const freshPlayback = (url: string | null): Playback => ({ url, attempt: 0, play
 
 function LivePlayer({ session }: { session: LiveSession }) {
   const { t } = useI18n();
-  const { playbackStats } = usePrefs();
+  const { playbackStats, liveDelay } = usePrefs();
   const { list: playlistList } = usePlaylists();
   const playlist = playlistList.find((p) => p.id === session.playlistId) ?? null;
   const channel = session.current;
@@ -58,6 +59,8 @@ function LivePlayer({ session }: { session: LiveSession }) {
   const { lock, unlock } = useLockSpatialNavigation();
 
   const url = useStreamUrl(playlist, channel);
+  // Read once per channel: a new reserve would restart the stream.
+  const [reserve] = useState(() => liveBuffer(liveDelay));
   // Playback status belongs to one URL; a new channel starts fresh.
   const [playback, setPlayback] = useState<Playback>(() => freshPlayback(null));
   const status = playback.url === url ? playback : freshPlayback(url ?? null);
@@ -283,6 +286,7 @@ function LivePlayer({ session }: { session: LiveSession }) {
         <Video
           key={`${url}#${status.attempt}`}
           url={url}
+          liveBuffer={reserve}
           style={StyleSheet.absoluteFill}
           onBandwidth={(bps) => recordSpeed(session.playlistId, bps)}
           onPlaying={() => {
