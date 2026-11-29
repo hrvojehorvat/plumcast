@@ -83,6 +83,17 @@ describe('m3uToCatalog', () => {
     expect(new Set(catalog.live.map((c) => c.id)).size).toBe(catalog.live.length);
   });
 
+  it('numbers repeated links id, id-2, id-3 and stays fast with many of them', () => {
+    const lines = ['#EXTM3U'];
+    for (let i = 0; i < 20_000; i++) lines.push('#EXTINF:-1 group-title="News",Same', 'http://x/live/same.ts');
+    const t0 = Date.now();
+    const ids = m3uToCatalog(parseM3u(lines.join('\n'))).live.map((c) => c.id);
+    expect(Date.now() - t0).toBeLessThan(3_000);
+    expect(new Set(ids).size).toBe(20_000);
+    expect(ids[1]).toBe(`${ids[0]}-2`);
+    expect(ids[2]).toBe(`${ids[0]}-3`);
+  });
+
   it('rejects files without entries', () => {
     expect(() => m3uToCatalog(parseM3u('#EXTM3U\n'))).toThrow(expect.objectContaining({ code: 'empty' }));
   });

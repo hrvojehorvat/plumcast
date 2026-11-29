@@ -110,12 +110,14 @@ export function m3uToCatalog(file: M3uFile): Catalog {
   const seriesById = new Map<string, Series>();
   const episodes: StoredEpisode[] = [];
   const episodeCount = new Map<string, number>();
-  const usedIds = new Set<string>();
+  // The same link many times (some lists repeat channels) gets "id", "id-2", "id-3"…; a count per base id
+  // keeps that linear (probing upwards was quadratic: 50k duplicates froze the app).
+  const idCount = new Map<string, number>();
   const uniqueId = (url: string) => {
-    let id = hashId(url);
-    for (let n = 2; usedIds.has(id); n++) id = `${hashId(url)}-${n}`;
-    usedIds.add(id);
-    return id;
+    const base = hashId(url);
+    const n = (idCount.get(base) ?? 0) + 1;
+    idCount.set(base, n);
+    return n === 1 ? base : `${base}-${n}`;
   };
 
   for (const entry of file.entries) {

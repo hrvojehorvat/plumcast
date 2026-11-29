@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { XmltvParser, createUtf8Decoder, decodeXml, parseXmltv, parseXmltvDate, type XmltvProgramme } from './xmltv';
+import { MAX_PROGRAMME, XmltvParser, createUtf8Decoder, decodeXml, parseXmltv, parseXmltvDate, type XmltvProgramme } from './xmltv';
 
 const DOC = `<?xml version="1.0" encoding="utf-8"?>
 <tv generator-info-name="x">
@@ -86,5 +86,19 @@ describe('createUtf8Decoder', () => {
       const decode = createUtf8Decoder();
       expect(decode(bytes.slice(0, split)) + decode(bytes.slice(split), true)).toBe('Hü☺🎬');
     }
+  });
+});
+
+describe('XmltvParser with a broken guide', () => {
+  it('skips a programme that never closes instead of holding the rest of the guide', () => {
+    const good = '<programme start="20261118200000 +0000" stop="20261118210000 +0000" channel="a"><title>Later</title></programme>';
+    const out: XmltvProgramme[] = [];
+    const parser = new XmltvParser((p) => out.push(p));
+    parser.push('<tv><programme start="20261118190000 +0000" stop="20261118200000 +0000" channel="a"><title>');
+    const filler = 'x'.repeat(64 * 1024);
+    for (let n = 0; n * filler.length <= MAX_PROGRAMME; n++) parser.push(filler);
+    parser.push(good + '</tv>');
+    parser.end();
+    expect(out.map((p) => p.title)).toEqual(['Later']);
   });
 });

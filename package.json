@@ -44,7 +44,7 @@
   },
   "scripts": {
     "start": "expo start",
-    "web": "expo start --web",
+    "web": "expo start --web --localhost",
     "android": "expo run:android",
     "proxy": "node --env-file-if-exists=.env.local dev/proxy.mjs",
     "test": "vitest run",

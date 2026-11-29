@@ -15,6 +15,8 @@ export interface XmltvProgramme {
 
 const OPEN = '<programme';
 const CLOSE = '</programme>';
+/** Longest <programme> element kept waiting for its end (a broken or hostile guide). */
+export const MAX_PROGRAMME = 256 * 1024;
 
 /**
  * Decides from a programme's channel and times alone whether it is wanted. Guides list thousands
@@ -63,6 +65,12 @@ export class XmltvParser {
       }
       const close = buf.indexOf(CLOSE, tagEnd);
       if (close < 0) {
+        // A real programme is a few KB. One that never closes would keep the rest of the guide in memory
+        // (and be searched again for every chunk): skip it.
+        if (buf.length - open > MAX_PROGRAMME) {
+          pos = tagEnd + 1;
+          continue;
+        }
         pos = open;
         break;
       }

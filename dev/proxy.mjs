@@ -38,6 +38,8 @@ function redact(path) {
 }
 
 createServer(async (req, res) => {
+  // Only requests addressed to this machine: a web page using DNS rebinding can't reach the proxy.
+  if (!/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(req.headers.host ?? '')) return res.writeHead(403).end();
   cors(req, res);
   if (req.method === 'OPTIONS') return res.writeHead(204).end();
   if (req.method !== 'GET' && req.method !== 'HEAD') return res.writeHead(405).end();
