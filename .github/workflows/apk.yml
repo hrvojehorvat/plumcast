@@ -96,6 +96,8 @@ jobs:
       - name: Build the APK
         working-directory: android
         env:
+          # Optional "someone else is watching" (src/live/accountBusy.ts): repository variable, off when unset.
+          EXPO_PUBLIC_ACCOUNT_BUSY: ${{ vars.EXPO_PUBLIC_ACCOUNT_BUSY }}
           PLUMCAST_KEYSTORE_PATH: ${{ runner.temp }}/plumcast.keystore
           PLUMCAST_KEYSTORE_PASSWORD: ${{ secrets.PLUMCAST_KEYSTORE_PASSWORD }}
           PLUMCAST_KEY_ALIAS: ${{ secrets.PLUMCAST_KEY_ALIAS }}

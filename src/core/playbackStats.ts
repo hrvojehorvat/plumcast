@@ -49,14 +49,16 @@ export function statsLines(s: PlaybackStats, level: string | null = null, averag
 
 /**
  * Live stats (with a live delay): picture; download vs stream; the reserve (video loaded ahead of the
- * picture, which covers a drop) against the delay's target, stalls, and drops (each one reconnected).
+ * picture, which covers a drop) against the delay's target, stalls, and drops (each one reconnected); and,
+ * for Xtream, the account's open streams just before the player opened (while it plays, one of them is ours).
  */
-export function liveStatsLines(s: PlaybackStats, targetS: number, drops: number): string[] {
+export function liveStatsLines(s: PlaybackStats, targetS: number, drops: number, account: { active: number; max: number } | null = null): string[] {
   const picture = [s.width && s.height ? `${s.width}×${s.height}` : '', codecName(s.codec)].filter(Boolean).join(' · ');
   return [
     picture || '–',
     `Net ${mbps(s.networkBps)} · Stream ${mbps(s.streamBps)}`,
     `Reserve ${bufferText(s.bufferedS)} / ${Math.round(targetS)} s · Stalls ${s.stalls} · Drops ${drops}`,
+    ...(account ? [`Account ${account.active}/${account.max || '∞'} before start${account.max > 0 && account.active >= account.max ? ' · someone else watching' : ''}`] : []),
   ];
 }
 

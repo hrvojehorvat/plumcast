@@ -10,7 +10,7 @@ import { useWideLayout } from './useWideLayout';
  * Page frame with the big tight headline from the mockups. The body is a vertical focus
  * column (D-pad down moves through it) inside a scroll view that follows the focus.
  */
-export function Screen({ title, children }: { title: string; children?: ReactNode }) {
+export function Screen({ title, aside, children }: { title: string; aside?: ReactNode; children?: ReactNode }) {
   const wide = useWideLayout();
   const insets = useSafeAreaInsets();
   return (
@@ -20,9 +20,13 @@ export function Screen({ title, children }: { title: string; children?: ReactNod
       style={styles.root}
       contentContainerStyle={wide ? styles.wide : { ...styles.narrow, paddingTop: insets.top + 16 }}
     >
-      <Text weight="bold" size={wide ? tv.title + 4 : 30} style={styles.title} accessibilityRole="header">
-        {title}
-      </Text>
+      <View style={styles.head}>
+        <Text weight="bold" size={wide ? tv.title + 4 : 30} style={styles.title} accessibilityRole="header">
+          {title}
+        </Text>
+        {/* Small status on the right of the headline (e.g. Home's "someone else is watching"); not focusable. */}
+        {aside}
+      </View>
       <SpatialNavigationView direction="vertical" style={styles.body}>
         {children}
       </SpatialNavigationView>
@@ -48,7 +52,8 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg },
   wide: { paddingHorizontal: tv.padX + 8, paddingTop: tv.padTop, paddingBottom: 32 },
   narrow: { paddingHorizontal: 20, paddingBottom: 24 },
-  title: { letterSpacing: -1 },
+  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  title: { letterSpacing: -1, flexShrink: 1 },
   body: { marginTop: 16, gap: 16 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   card: {

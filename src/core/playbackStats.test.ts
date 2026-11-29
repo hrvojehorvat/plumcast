@@ -52,3 +52,11 @@ describe('liveStatsLines', () => {
     expect(liveStatsLines({ ...EMPTY_STATS, bufferedS: Number.NaN }, 15, 0)[2]).toBe('Reserve – / 15 s · Stalls 0 · Drops 0');
   });
 });
+
+describe('liveStatsLines account line', () => {
+  it('adds the account reading from before the start, flagging another viewer', () => {
+    expect(liveStatsLines(EMPTY_STATS, 30, 0, { active: 1, max: 1 })[3]).toBe('Account 1/1 before start · someone else watching');
+    expect(liveStatsLines(EMPTY_STATS, 30, 0, { active: 0, max: 1 })[3]).toBe('Account 0/1 before start');
+    expect(liveStatsLines(EMPTY_STATS, 30, 0, null)).toHaveLength(3);
+  });
+});

@@ -37,4 +37,6 @@ export interface VideoProps {
   liveBuffer?: LiveBuffer | null;
   /** Live: drops since the channel opened (each reconnected), for the live stats. */
   liveDrops?: number;
+  /** Live: the account's open / allowed streams just before the player opened (Xtream), for the live stats. */
+  liveAccount?: { active: number; max: number } | null;
 }

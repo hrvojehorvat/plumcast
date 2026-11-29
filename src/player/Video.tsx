@@ -46,7 +46,7 @@ function liveBufferConfig(b: LiveBuffer): BufferConfig {
 const BANDWIDTH_SETTLE_MS = 5_000;
 
 /** Android / Fire TV playback through Media3 (ExoPlayer): HLS, MPEG-TS, MP4, MKV. */
-export function Video({ url, live = true, muted, paused, style, onPlaying, onBuffering, onError, onProgress, onEnd, startAt, seek, onDuration, onBandwidth, buffer, headStart, averageBps, liveBuffer, liveDrops }: VideoProps) {
+export function Video({ url, live = true, muted, paused, style, onPlaying, onBuffering, onError, onProgress, onEnd, startAt, seek, onDuration, onBandwidth, buffer, headStart, averageBps, liveBuffer, liveDrops, liveAccount }: VideoProps) {
   const ref = useRef<VideoRef>(null);
   const prefs = usePrefs();
   const { movieBuffer } = prefs;
@@ -128,7 +128,7 @@ export function Video({ url, live = true, muted, paused, style, onPlaying, onBuf
           stats={stats}
           level={live ? null : `${buffer ?? 'small'}, ${bufferMode}`}
           averageBps={live ? null : (averageBps ?? null)}
-          live={live && liveBuffer ? { targetS: liveBuffer.targetOffsetMs / 1000, drops: liveDrops ?? 0 } : null}
+          live={live && liveBuffer ? { targetS: liveBuffer.targetOffsetMs / 1000, drops: liveDrops ?? 0, account: liveAccount ?? null } : null}
         />
       ) : null}
     </View>

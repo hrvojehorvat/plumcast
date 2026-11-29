@@ -23,6 +23,7 @@ import { SyncProgressBar } from '../ui/SyncProgressBar';
 import { Text } from '../ui/Text';
 import { colors, radius } from '../ui/tokens';
 import { useWideLayout } from '../ui/useWideLayout';
+import { AccountBusyPill } from '../live/AccountBusyPill';
 
 export default function Home() {
   const { t } = useI18n();
@@ -87,7 +88,7 @@ function ActiveHome({ playlist, others }: { playlist: Playlist; others: Playlist
   const openSeries = (id: string) => router.push(`/series/${encodeURIComponent(id)}`);
 
   return (
-    <Screen title={t('nav.home')}>
+    <Screen title={t('nav.home')} aside={<AccountBusyPill playlist={playlist} />}>
       <QuickLinks playlist={playlist} />
       {rows.continuing.length ? (
         <Shelf

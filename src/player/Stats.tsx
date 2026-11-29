@@ -7,8 +7,8 @@ import { Text } from '../ui/Text';
  * without a box, so the film stays visible; a dark outline keeps it readable on light, dark and colourful
  * pictures alike. Never in the way of the controls.
  */
-export function Stats({ stats, level, averageBps, live }: { stats: PlaybackStats; level: string | null; averageBps: number | null; live?: { targetS: number; drops: number } | null }) {
-  const lines = live ? liveStatsLines(stats, live.targetS, live.drops) : statsLines(stats, level, averageBps);
+export function Stats({ stats, level, averageBps, live }: { stats: PlaybackStats; level: string | null; averageBps: number | null; live?: { targetS: number; drops: number; account: { active: number; max: number } | null } | null }) {
+  const lines = live ? liveStatsLines(stats, live.targetS, live.drops, live.account) : statsLines(stats, level, averageBps);
   return (
     <View style={styles.box} pointerEvents="none">
       {lines.map((line, i) => (

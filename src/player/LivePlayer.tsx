@@ -12,7 +12,7 @@ import { useNowNext } from '../data/epg';
 import { usePlaylists } from '../data/store';
 import { recordSpeed } from '../data/netSpeed';
 import { usePrefs } from '../data/prefs';
-import { accountBusyNow } from '../live/accountBusy';
+import { freshReading } from '../live/accountBusy';
 import { useStreamUrl } from '../live/useLive';
 import { useI18n } from '../ui/i18n';
 import { useLatest } from '../ui/useQuery';
@@ -30,7 +30,6 @@ import { Video } from './Video';
 
 const INFO_MS = 6000;
 const DIGIT_MS = 1500;
-const BUSY_NOTE_MS = 5000;
 
 /** Mounted once at the root; shows the full-screen player while a session is open (live or replay). */
 export function LivePlayerHost() {
@@ -67,6 +66,9 @@ function LivePlayer({ session }: { session: LiveSession }) {
   // Read once per player: a new reserve would restart the stream. Only an HLS link can play behind live
   // (an M3U link may be anything; an account may offer only MPEG-TS).
   const [delayBuffer] = useState(() => liveBuffer(liveDelay));
+  // The account reading from just before this opened (src/live/accountBusy.ts), for the live stats. While we
+  // play, the server counts our stream too, so it isn't read again here.
+  const [account] = useState(() => (session.playlistId ? freshReading(session.playlistId) : null));
   const reserve = url && isHlsUrl(url) ? delayBuffer : null;
   // Some M3U lists put files (movies) among the channels: those end for real, so their end is no drop.
   const finite = useRef(false);
@@ -123,16 +125,6 @@ function LivePlayer({ session }: { session: LiveSession }) {
 
   useEffect(() => () => clearTimeout(digitTimer.current), []);
 
-  // Another device used all of the account's streams just before this opened: say so once. Playback starts
-  // anyway (the provider may then end the other device's stream, or ours).
-  useEffect(() => {
-    if (!playlistId || !accountBusyNow(playlistId)) return;
-    setNotice(t('player.inUse'));
-    const id = setTimeout(() => setNotice((n) => (n === t('player.inUse') ? null : n)), BUSY_NOTE_MS);
-    return () => clearTimeout(id);
-    // Once, when the player opens.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   // A dropped stream (another device took the connection, a network hiccup) reconnects quietly, and keeps
   // trying once the picture was on (src/core/liveReconnect.ts). One policy per channel.
@@ -318,6 +310,7 @@ function LivePlayer({ session }: { session: LiveSession }) {
           url={url}
           liveBuffer={reserve}
           liveDrops={status.drops}
+          liveAccount={account}
           style={StyleSheet.absoluteFill}
           onBandwidth={(bps) => recordSpeed(session.playlistId, bps)}
           onPlaying={() => {

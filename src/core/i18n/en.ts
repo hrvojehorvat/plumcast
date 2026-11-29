@@ -155,7 +155,7 @@ export const en = {
   'player.watchAgain': "Watch again",
   'player.tryAgain': "Try again",
   'player.reconnecting': "Reconnecting…",
-  'player.inUse': "Another device is using your account right now.",
+  'home.inUse': "Someone else is watching",
   'player.replayKeysHint': "◀▶ seek · OK pause · ▼ actions · Back exit",
   'guide.replay': "Watch replay",
   'guide.replayable': "Replay available",
