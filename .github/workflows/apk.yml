@@ -42,9 +42,6 @@ jobs:
     needs: check
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    outputs:
-      name: ${{ steps.apk.outputs.name }}
-      version: ${{ steps.apk.outputs.version }}
     env:
       CI: 1
       HAS_KEYSTORE: ${{ secrets.PLUMCAST_KEYSTORE_BASE64 != '' }}
@@ -135,15 +132,20 @@ jobs:
       contents: write
     runs-on: ubuntu-latest
     steps:
+      # The APK's name can't come as a job output: GitHub drops any output that contains part of a secret's
+      # value, which the name may. So the run's APK artifact is taken by pattern and found by the tag's version.
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
-          name: ${{ needs.apk.outputs.name }}
+          pattern: plumcast-*.apk
+          merge-multiple: true
+          path: dist
 
       # plumcast.apk (fixed name) keeps github.com/hrvojehorvat/plumcast/releases/latest/download/plumcast.apk working for every version.
       - name: Release files
-        env:
-          APK: ${{ needs.apk.outputs.name }}
         run: |
+          APK="plumcast-${GITHUB_REF_NAME#v}.apk"
+          test -f "dist/$APK" || { echo "::error::dist/$APK not found"; ls -la dist; exit 1; }
+          mv "dist/$APK" "$APK"
           cp "$APK" plumcast.apk
           cat > release-notes.md <<'EOF'
           Plumcast for Android phones, Android TV and Amazon Fire TV (Fire OS 6 or newer). One APK for 32- and 64-bit devices.
@@ -158,6 +160,6 @@ jobs:
       - name: GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
-          APK: ${{ needs.apk.outputs.name }}
-          VERSION: ${{ needs.apk.outputs.version }}
-        run: gh release create "$GITHUB_REF_NAME" plumcast.apk "$APK" --repo "$GITHUB_REPOSITORY" --title "Plumcast $VERSION" --notes-file release-notes.md --latest
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          gh release create "$GITHUB_REF_NAME" plumcast.apk "plumcast-$VERSION.apk" --repo "$GITHUB_REPOSITORY" --title "Plumcast $VERSION" --notes-file release-notes.md --latest
