@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { liveStreamUrl } from '../core/streams';
+import { allowedFormat, liveStreamUrl } from '../core/streams';
 import { usePrefs } from '../data/prefs';
 import {
   ALL,
@@ -59,8 +59,10 @@ export function useChannels(playlist: Playlist | null, categoryId: string | null
  */
 export function useStreamUrl(playlist: Playlist | null, channel: Channel | null): string | null | undefined {
   const { streamFormat } = usePrefs();
-  const key = playlist && channel ? `${playlist.id}|${playlist.syncedAt ?? 0}|${channel.id}|${streamFormat}` : null;
-  return useQuery(key, async () => liveStreamUrl(channel!, await loginFor(playlist!), streamFormat));
+  // Only a format the account offers (a delay asks for HLS, but some accounts allow only MPEG-TS).
+  const format = allowedFormat(streamFormat, playlist?.account?.allowedFormats);
+  const key = playlist && channel ? `${playlist.id}|${playlist.syncedAt ?? 0}|${channel.id}|${format}` : null;
+  return useQuery(key, async () => liveStreamUrl(channel!, await loginFor(playlist!), format));
 }
 
 /** `value`, but only after it stopped changing for `ms`. */

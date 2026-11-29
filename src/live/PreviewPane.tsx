@@ -97,10 +97,12 @@ export function PreviewPane({
   const [reconnect, setReconnect] = useState(() => ({ url, policy: createLiveReconnect() }));
   if (reconnect.url !== url) setReconnect({ url, policy: createLiveReconnect() });
   const retryTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const finite = useRef(false);
   useEffect(
     () => () => {
       clearTimeout(retryTimer.current);
       retryTimer.current = undefined;
+      finite.current = false;
     },
     [url],
   );
@@ -192,7 +194,11 @@ export function PreviewPane({
                   setState({ url, status: 'playing', attempt });
                 }}
                 onError={onDrop}
-                onEnd={replay ? undefined : onDrop}
+                onEnd={replay ? undefined : () => !finite.current && onDrop()}
+                onDuration={(seconds) => {
+                  // A file among the channels (some M3U lists) ends for real: no reconnect.
+                  if (seconds > 0 && Number.isFinite(seconds)) finite.current = true;
+                }}
                 onProgress={
                   replay
                     ? (seconds) => {

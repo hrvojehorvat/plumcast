@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { foldSearch, likeContains } from './search';
-import { liveStreamUrl, webPlayerFor } from './streams';
+import { allowedFormat, isHlsUrl, liveStreamUrl, webPlayerFor } from './streams';
 
 describe('liveStreamUrl', () => {
   const login = { server: 'http://tv.example.com:8080', username: 'anna', password: 'p/w' };
@@ -31,5 +31,31 @@ describe('search', () => {
   });
   it('escapes LIKE wildcards', () => {
     expect(likeContains('100%_a')).toBe('%100\\%\\_a%');
+  });
+});
+
+describe('allowedFormat', () => {
+  it('keeps the chosen format when the account allows it or says nothing', () => {
+    expect(allowedFormat('m3u8', ['m3u8', 'ts'])).toBe('m3u8');
+    expect(allowedFormat('m3u8', [])).toBe('m3u8');
+    expect(allowedFormat('ts', null)).toBe('ts');
+  });
+
+  it('switches to the only format the account offers', () => {
+    expect(allowedFormat('m3u8', ['ts'])).toBe('ts');
+    expect(allowedFormat('ts', ['M3U8'])).toBe('m3u8');
+  });
+
+  it('keeps the chosen format when the list names neither', () => {
+    expect(allowedFormat('ts', ['rtmp'])).toBe('ts');
+  });
+});
+
+describe('isHlsUrl', () => {
+  it('is true only for .m3u8 links', () => {
+    expect(isHlsUrl('http://x/live/u/p/1.m3u8')).toBe(true);
+    expect(isHlsUrl('http://x/live/u/p/1.m3u8?token=a')).toBe(true);
+    expect(isHlsUrl('http://x/live/u/p/1.ts')).toBe(false);
+    expect(isHlsUrl('http://x/stream/42')).toBe(false);
   });
 });

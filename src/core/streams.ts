@@ -11,6 +11,22 @@ export function liveStreamUrl(channel: { id: string; url: string | null }, login
   return `${login.server}/live/${u}/${p}/${encodeURIComponent(channel.id)}.${format}`;
 }
 
+/**
+ * The format to request: the chosen one, unless the account's `allowed_output_formats` lists only the other
+ * (some providers offer just `ts` or just `m3u8`). An empty or unknown list allows both.
+ */
+export function allowedFormat(wanted: StreamFormat, allowed: readonly string[] | null | undefined): StreamFormat {
+  const list = (allowed ?? []).map((f) => f.toLowerCase());
+  if (!list.length || list.includes(wanted)) return wanted;
+  const other: StreamFormat = wanted === 'ts' ? 'm3u8' : 'ts';
+  return list.includes(other) ? other : wanted;
+}
+
+/** Whether a link is HLS (only HLS can play behind live: src/core/liveDelay.ts). */
+export function isHlsUrl(url: string): boolean {
+  return webPlayerFor(url) === 'hls';
+}
+
 /** Which web player handles a URL (Android plays everything with Media3). */
 export function webPlayerFor(url: string): 'mpegts' | 'hls' | 'native' {
   const path = url.split(/[?#]/)[0].toLowerCase();

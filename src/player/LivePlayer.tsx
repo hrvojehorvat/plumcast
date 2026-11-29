@@ -4,6 +4,7 @@ import { ActivityIndicator, Image, Platform, Pressable, StyleSheet, View } from 
 import { useLockSpatialNavigation } from 'react-tv-space-navigation';
 import { replayDays } from '../core/catchup';
 import { liveBuffer } from '../core/liveDelay';
+import { isHlsUrl } from '../core/streams';
 import { createLiveReconnect, isStuck } from '../core/liveReconnect';
 import { useTimeFormat } from '../ui/useTimeFormat';
 import { addRecent, channelByNumber, setFavorite } from '../data/live';
@@ -59,8 +60,18 @@ function LivePlayer({ session }: { session: LiveSession }) {
   const { lock, unlock } = useLockSpatialNavigation();
 
   const url = useStreamUrl(playlist, channel);
-  // Read once per channel: a new reserve would restart the stream.
-  const [reserve] = useState(() => liveBuffer(liveDelay));
+  // Read once per player: a new reserve would restart the stream. Only an HLS link can play behind live
+  // (an M3U link may be anything; an account may offer only MPEG-TS).
+  const [delayBuffer] = useState(() => liveBuffer(liveDelay));
+  const reserve = url && isHlsUrl(url) ? delayBuffer : null;
+  // Some M3U lists put files (movies) among the channels: those end for real, so their end is no drop.
+  const finite = useRef(false);
+  useEffect(
+    () => () => {
+      finite.current = false;
+    },
+    [url],
+  );
   // Playback status belongs to one URL; a new channel starts fresh.
   const [playback, setPlayback] = useState<Playback>(() => freshPlayback(null));
   const status = playback.url === url ? playback : freshPlayback(url ?? null);
@@ -120,6 +131,9 @@ function LivePlayer({ session }: { session: LiveSession }) {
     },
     [url],
   );
+  const onEnd = () => {
+    if (!finite.current) onDrop();
+  };
   const onDrop = () => {
     // Already waiting to reconnect (an error and the watchdog can both report the same drop).
     if (retryTimer.current !== undefined) return;
@@ -148,7 +162,7 @@ function LivePlayer({ session }: { session: LiveSession }) {
     if (!status.playing || failed) return;
     lastMoved.current = { at: Date.now(), position: -1 };
     const id = setInterval(() => {
-      if (isStuck(Date.now(), lastMoved.current.at)) {
+      if (!finite.current && isStuck(Date.now(), lastMoved.current.at)) {
         if (__DEV__) console.warn('[player] live picture stuck');
         dropRef.current();
       }
@@ -296,7 +310,10 @@ function LivePlayer({ session }: { session: LiveSession }) {
           onBuffering={(buffering) => update({ buffering })}
           onProgress={onProgress}
           onError={onDrop}
-          onEnd={onDrop}
+          onEnd={onEnd}
+          onDuration={(seconds) => {
+            if (seconds > 0 && Number.isFinite(seconds)) finite.current = true;
+          }}
         />
       ) : null}
 
