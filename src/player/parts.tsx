@@ -3,7 +3,9 @@ import { getPrefs, setPrefs } from '../data/prefs';
 import { Icon, type IconName } from '../ui/Icon';
 import { Text } from '../ui/Text';
 import { colors, radius } from '../ui/tokens';
+import type { SleepTimer } from '../core/sleepTimer';
 import { moveAcrossLines, type ButtonRect } from './barNav';
+import { sleepUi } from './sleep';
 
 export type Action = { key: string; icon: IconName; label: string; run: () => void; filled?: boolean };
 
@@ -16,6 +18,16 @@ export type Action = { key: string; icon: IconName; label: string; run: () => vo
 export function statsActions(on: boolean, t: (key: 'player.showStats' | 'player.hideStats') => string, which: 'playbackStats' | 'liveStats' = 'playbackStats'): Action[] {
   if (Platform.OS === 'web') return [];
   return [{ key: 'stats', icon: 'stats', filled: false, label: t(on ? 'player.hideStats' : 'player.showStats'), run: () => void setPrefs({ [which]: !getPrefs()[which] }) }];
+}
+
+/**
+ * The player's Sleep timer button (spec .ai/specs/sleep-timer.md): opens the sleep picker. While a timer runs
+ * the moon is filled and the label says how many minutes are left (as of this render; the panel redraws on
+ * every key, so a slightly old label is fine).
+ */
+export function sleepAction(timer: SleepTimer | null, t: (key: 'sleep.button' | 'sleep.buttonOn', params?: Record<string, number>) => string): Action {
+  const left = timer ? Math.max(1, Math.ceil((timer.endsAt - Date.now()) / 60_000)) : 0;
+  return { key: 'sleep', icon: 'moon', filled: !!timer, label: timer ? t('sleep.buttonOn', { n: left }) : t('sleep.button'), run: () => sleepUi.open() };
 }
 
 /**

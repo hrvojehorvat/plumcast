@@ -1,0 +1,6 @@
+{
+  "name": "plumcast-sleep",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Plumcast sleep timer: turns the screen off with Android's device admin lockNow() (force-lock only)."
+}

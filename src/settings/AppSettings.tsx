@@ -1,6 +1,6 @@
 import Constants from 'expo-constants';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { BUFFER_CHOICES, type BufferChoice } from '../core/buffer';
 import type { Lang } from '../core/i18n';
 import { LIVE_DELAYS, liveDelayMs, prefsForDelay, prefsForFormat, type LiveDelay } from '../core/liveDelay';
@@ -9,6 +9,7 @@ import { clearGuideCache } from '../data/guide';
 import { setPrefs, usePrefs } from '../data/prefs';
 import { checkForUpdates, useUpdateState } from '../data/updates';
 import { activePlaylist, usePlaylists } from '../data/store';
+import { screenOff, useScreenOffAllowed } from '../player/screenOff';
 import { lastBufferLevel } from '../player/useBufferLevel';
 import { Button } from '../ui/Button';
 import { useI18n } from '../ui/i18n';
@@ -143,6 +144,43 @@ export function PlaybackSettings() {
           />
         </View>
       </View>
+      <SleepTurnOff />
+    </View>
+  );
+}
+
+/**
+ * Settings → Playback → Sleep timer turns the TV off (src/player/screenOff.ts): On opens Android's permission
+ * screen, Off gives the permission back. Not on web; on a device without that screen, only a note.
+ */
+function SleepTurnOff() {
+  const colors = useColors();
+  const styles = useStyles();
+  const { t } = useI18n();
+  const { allowed, refreshSoon } = useScreenOffAllowed();
+  const [canAsk] = useState(screenOff.canAsk);
+  if (Platform.OS === 'web') return null;
+  return (
+    <View style={styles.item}>
+      <Text weight="semibold" size={16}>{t('settings.sleepOff')}</Text>
+      <Text size={13} color={colors.textMuted} style={styles.hint}>{t(canAsk || allowed ? 'settings.sleepOffHint' : 'settings.sleepOffUnavailable')}</Text>
+      {canAsk || allowed ? (
+        <Segmented<'off' | 'on'>
+          options={[
+            { value: 'off', label: t('settings.statsOff') },
+            { value: 'on', label: t('settings.statsOn') },
+          ]}
+          value={allowed ? 'on' : 'off'}
+          onChange={(v) => {
+            void setPrefs({ sleepAdminAsked: true });
+            if (v === 'on') screenOff.askToAllow();
+            else {
+              screenOff.revoke();
+              refreshSoon();
+            }
+          }}
+        />
+      ) : null}
     </View>
   );
 }

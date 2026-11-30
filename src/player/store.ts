@@ -124,6 +124,8 @@ const subscribeVod = (l: () => void) => {
   return () => vodListeners.delete(l);
 };
 
+export const vodSessionSnapshot = () => vodSession;
+
 export function useVodSession(): VodSession | null {
   return useSyncExternalStore(subscribeVod, () => vodSession, () => vodSession);
 }

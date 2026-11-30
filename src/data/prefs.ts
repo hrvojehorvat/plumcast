@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { DEFAULT_BUFFER_CHOICE, isBufferChoice, type BufferChoice } from '../core/buffer';
 import { LANGS, type Lang } from '../core/i18n';
 import { DEFAULT_LIVE_DELAY, normalizeLive, type LiveDelay } from '../core/liveDelay';
+import { cleanCustom, DEFAULT_CUSTOM } from '../core/sleepTimer';
 import type { StreamFormat } from '../core/streams';
 import { getSetting, setSetting } from './db';
 
@@ -29,10 +30,14 @@ export interface Prefs {
   updateCheck: boolean;
   /** Settings → Appearance: Dark (default), Light, or Same as device (src/ui/theme.ts). */
   appearance: 'dark' | 'light' | 'device';
+  /** Player → Sleep → Custom: the minutes typed last time, offered again (src/core/sleepTimer.ts). */
+  sleepCustomMinutes: number;
+  /** The sleep timer asked once whether it may turn the TV off (src/player/screenOff.ts); Settings can ask again. */
+  sleepAdminAsked: boolean;
 }
 
 export const EPG_OFFSET_LIMIT = 12;
-const DEFAULTS: Prefs = { epgOffsetHours: 0, clock24: true, lang: null, streamFormat: 'ts', liveDelay: DEFAULT_LIVE_DELAY, playbackStats: false, liveStats: false, movieBuffer: DEFAULT_BUFFER_CHOICE, guideAuto: true, updateCheck: true, appearance: 'dark' };
+const DEFAULTS: Prefs = { epgOffsetHours: 0, clock24: true, lang: null, streamFormat: 'ts', liveDelay: DEFAULT_LIVE_DELAY, playbackStats: false, liveStats: false, movieBuffer: DEFAULT_BUFFER_CHOICE, guideAuto: true, updateCheck: true, appearance: 'dark', sleepCustomMinutes: DEFAULT_CUSTOM, sleepAdminAsked: false };
 const KEY = 'prefs';
 
 let prefs: Prefs = DEFAULTS;
@@ -99,5 +104,7 @@ function sanitize(p: Prefs): Prefs {
     guideAuto: p.guideAuto !== false,
     updateCheck: p.updateCheck !== false,
     appearance: p.appearance === 'light' || p.appearance === 'device' ? p.appearance : 'dark',
+    sleepCustomMinutes: cleanCustom(p.sleepCustomMinutes),
+    sleepAdminAsked: p.sleepAdminAsked === true,
   };
 }
