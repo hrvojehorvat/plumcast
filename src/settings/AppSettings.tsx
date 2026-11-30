@@ -7,7 +7,7 @@ import { LIVE_DELAYS, liveDelayMs, prefsForDelay, prefsForFormat, type LiveDelay
 import { allowedFormat, type StreamFormat } from '../core/streams';
 import { clearGuideCache } from '../data/guide';
 import { setPrefs, usePrefs } from '../data/prefs';
-import { checkForUpdates, openDownload, useUpdateState } from '../data/updates';
+import { checkForUpdates, pressUpdate, updateButton, useUpdateState } from '../data/updates';
 import { activePlaylist, usePlaylists } from '../data/store';
 import { screenOff, useScreenOffAllowed } from '../player/screenOff';
 import { lastBufferLevel } from '../player/useBufferLevel';
@@ -187,7 +187,7 @@ function SleepTurnOff() {
 
 /**
  * Settings → About → Check for updates (src/data/updates.ts): a switch, what the last check found, Check now,
- * and Download when a newer release is out (same link as the Home pill).
+ * and Download → Downloading… % → Install when a newer release is out (same button as the Home pill).
  */
 function UpdateSettings() {
   const colors = useColors();
@@ -197,6 +197,7 @@ function UpdateSettings() {
   const update = useUpdateState();
   const [noBrowser, setNoBrowser] = useState(false);
   const available = update.status === 'available' && !!update.latest;
+  const button = updateButton(update.download);
   const status =
     update.status === 'checking'
       ? t('settings.updateChecking')
@@ -220,10 +221,17 @@ function UpdateSettings() {
         onChange={(v) => void setPrefs({ updateCheck: v === 'on' })}
       />
       {status ? <Text size={13} color={update.status === 'available' ? colors.accentLight : colors.textMuted}>{status}</Text> : null}
+      {available && update.download.status === 'failed' ? <Text size={13} color={colors.textMuted}>{t('home.updateDownloadFailed')}</Text> : null}
       {available && noBrowser ? <Text size={13} color={colors.textMuted}>{t('home.updateNoBrowser')}</Text> : null}
       <Row style={styles.center}>
         {available ? (
-          <Button variant="primary" icon="down" label={t('home.updateDownload')} onPress={() => void openDownload().then((ok) => setNoBrowser(!ok))} />
+          <Button
+            variant="primary"
+            icon="down"
+            label={t(button.key, button.values)}
+            busy={button.busy}
+            onPress={() => void pressUpdate().then((ok) => setNoBrowser(!ok))}
+          />
         ) : null}
         <Button icon="refresh" label={t('settings.checkNow')} busy={update.status === 'checking'} onPress={() => void checkForUpdates({ force: true })} />
       </Row>

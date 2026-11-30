@@ -1,16 +1,29 @@
+import { requireOptionalNativeModule } from 'expo';
 import Constants from 'expo-constants';
+import { Directory, File, Paths } from 'expo-file-system';
 import { useEffect, useSyncExternalStore } from 'react';
-import { AppState, Linking } from 'react-native';
+import { AppState, Linking, Platform } from 'react-native';
 import { getJson } from '../core/http';
-import { isNewer, latestReleaseVersion, shouldCheck, UPDATE_CHECK_EVERY_MS } from '../core/version';
+import {
+  type ApkAsset,
+  downloadPercent,
+  isNewer,
+  latestReleaseApk,
+  latestReleaseVersion,
+  parseApkAsset,
+  shouldCheck,
+  UPDATE_CHECK_EVERY_MS,
+} from '../core/version';
 import { getSetting, setSetting } from './db';
 import { appFetch } from './net';
 import { getPrefs, prefsLoaded, subscribePrefs } from './prefs';
 
 /**
  * Settings → About → Check for updates: asks GitHub which release is the latest (one request, nothing sent but
- * the request itself) and says when it is newer than this app. Never downloads or installs anything: Home shows
- * a pill with a link, the user installs by hand (src/core/version.ts for the rules).
+ * the request itself) and says when it is newer than this app (src/core/version.ts for the rules). The Home pill
+ * and Settings then offer Download → Downloading… % → Install (.ai/specs/in-app-install.md): only when the user
+ * presses it, the APK goes into the app cache, and Install opens Android's installer, where the user confirms.
+ * Nothing is ever downloaded or installed by itself. Web (and a build without the module) keeps the plain link.
  */
 export const LATEST_RELEASE_URL = 'https://api.github.com/repos/hrvojehorvat/plumcast/releases/latest';
 /** Where the newest APK is (redirects to the latest GitHub release). */
@@ -24,19 +37,31 @@ export const openDownload = (): Promise<boolean> => Linking.openURL(DOWNLOAD_URL
 
 const CHECKED_AT = 'update.checkedAt';
 const LATEST = 'update.latest';
+const APK = 'update.apk';
+
+export interface UpdateDownload {
+  /** idle: Download; downloading: Downloading… %; ready: Install; failed: "Download failed" + Download again. */
+  status: 'idle' | 'downloading' | 'ready' | 'failed';
+  percent: number;
+}
 
 export interface UpdateState {
   /** idle: not checked yet; failed: the last check got no answer. */
   status: 'idle' | 'checking' | 'current' | 'available' | 'failed';
   /** The newest release found ("1.6.0"), or null. */
   latest: string | null;
+  /** Its plumcast.apk, or null (an older saved check, or a release without it: then the link). */
+  apk: ApkAsset | null;
+  download: UpdateDownload;
 }
+
+const NO_DOWNLOAD: UpdateDownload = { status: 'idle', percent: 0 };
 
 /** This app's version. Dev builds may pretend to be older (EXPO_PUBLIC_DEV_APP_VERSION in .env.local) to see the pill. */
 export const appVersion = (): string =>
   (__DEV__ ? process.env.EXPO_PUBLIC_DEV_APP_VERSION : undefined) || (Constants.expoConfig?.version ?? '');
 
-let state: UpdateState = { status: 'idle', latest: null };
+let state: UpdateState = { status: 'idle', latest: null, apk: null, download: NO_DOWNLOAD };
 const listeners = new Set<() => void>();
 function set(next: UpdateState) {
   state = next;
@@ -53,8 +78,13 @@ export function useUpdateState(): UpdateState {
   return useSyncExternalStore(subscribe, () => state, () => state);
 }
 
-const fromLatest = (latest: string | null): UpdateState =>
-  latest ? { status: isNewer(latest, appVersion()) ? 'available' : 'current', latest } : { status: 'idle', latest: null };
+/** A new answer keeps the download only when it is still about the same release. */
+const fromLatest = (latest: string | null, apk: ApkAsset | null): UpdateState => {
+  const download = latest === state.latest && apk?.url === state.apk?.url ? state.download : NO_DOWNLOAD;
+  return latest
+    ? { status: isNewer(latest, appVersion()) ? 'available' : 'current', latest, apk, download }
+    : { status: 'idle', latest: null, apk: null, download: NO_DOWNLOAD };
+};
 
 let running: Promise<void> | null = null;
 
@@ -71,17 +101,20 @@ export function checkForUpdates({ force = false }: { force?: boolean } = {}): Pr
       if (!force && !getPrefs().updateCheck) return;
       const last = Number(await getSetting(CHECKED_AT)) || null;
       // After a restart within the 12 h: show what the last check found, without asking again.
-      if (state.status === 'idle') set(fromLatest(await getSetting(LATEST)));
+      if (state.status === 'idle') set(fromLatest(await getSetting(LATEST), parseApkAsset(await getSetting(APK))));
       if (!force && !shouldCheck(last, Date.now())) return;
       set({ ...state, status: 'checking' });
-      const latest = latestReleaseVersion(await getJson(appFetch, LATEST_RELEASE_URL, { timeoutMs: 15_000 }));
+      const json = await getJson(appFetch, LATEST_RELEASE_URL, { timeoutMs: 15_000 });
+      const latest = latestReleaseVersion(json);
       if (!latest) throw new Error('No release version');
+      const apk = latestReleaseApk(json);
       await setSetting(CHECKED_AT, String(Date.now()));
       await setSetting(LATEST, latest);
-      set(fromLatest(latest));
+      await setSetting(APK, apk ? JSON.stringify(apk) : null);
+      set(fromLatest(latest, apk));
     } catch {
       // No answer (offline, GitHub's limit): say so in Settings, try again at the next chance.
-      set({ status: 'failed', latest: state.latest });
+      set({ ...state, status: 'failed' });
     } finally {
       running = null;
     }
@@ -92,6 +125,8 @@ export function checkForUpdates({ force = false }: { force?: boolean } = {}): Pr
 /** Mounted once in the root layout: at start, on return to the app, and every 12 h while it is open. */
 export function useUpdateWatch() {
   useEffect(() => {
+    // An APK left from an earlier download (installed by now, or abandoned) only takes space.
+    removeDownloads();
     void checkForUpdates();
     const every = setInterval(() => void checkForUpdates(), UPDATE_CHECK_EVERY_MS);
     const app = AppState.addEventListener('change', (s) => {
@@ -110,4 +145,122 @@ export function useUpdateWatch() {
       offPrefs();
     };
   }, []);
+}
+
+// ---- Download and install (.ai/specs/in-app-install.md) ----
+
+interface Native {
+  install(fileUri: string): boolean;
+}
+const native = Platform.OS === 'android' ? requireOptionalNativeModule<Native>('PlumcastUpdate') : null;
+
+/** Dev web only: walks through the states without a real download (EXPO_PUBLIC_DEV_APP_VERSION to see them). */
+const FAKE = __DEV__ && Platform.OS === 'web';
+
+const downloadDir = () => new Directory(Paths.cache, 'update');
+let readyFile: File | null = null;
+
+function removeDownloads() {
+  if (!native) return;
+  try {
+    const dir = downloadDir();
+    if (dir.exists) dir.delete();
+  } catch {
+    // Not there or busy: the next start tries again.
+  }
+  readyFile = null;
+}
+
+function setDownload(download: UpdateDownload) {
+  set({ ...state, download });
+}
+
+/** Whether Download fetches the APK itself; otherwise it opens the link (web, or a build without the module). */
+const inApp = () => FAKE || (!!native && !!state.apk);
+
+/**
+ * The button on the Home pill and in Settings. Download → Downloading… (presses ignored) → Install. False when
+ * nothing could be opened (the link with no browser, or no installer): the caller shows the Downloader hint.
+ */
+export function pressUpdate(): Promise<boolean> {
+  if (!inApp()) return openDownload();
+  switch (state.download.status) {
+    case 'downloading':
+      return Promise.resolve(true);
+    case 'ready':
+      return Promise.resolve(install());
+    default:
+      return download().then(() => true);
+  }
+}
+
+/** The button's label (message key + values) and whether presses wait for the download. */
+export function updateButton(download: UpdateDownload): {
+  key: 'home.updateDownload' | 'home.updateDownloading' | 'home.updateInstall';
+  values?: { p: number };
+  busy: boolean;
+} {
+  if (download.status === 'downloading') return { key: 'home.updateDownloading', values: { p: download.percent }, busy: true };
+  if (download.status === 'ready') return { key: 'home.updateInstall', busy: false };
+  return { key: 'home.updateDownload', busy: false };
+}
+
+async function download(): Promise<void> {
+  const version = state.latest;
+  const apk = state.apk;
+  setDownload({ status: 'downloading', percent: 0 });
+  if (FAKE) {
+    for (let p = 10; p <= 100; p += 10) {
+      await new Promise((r) => setTimeout(r, 300));
+      setDownload({ status: 'downloading', percent: p });
+    }
+    setDownload({ status: 'ready', percent: 100 });
+    return;
+  }
+  if (!apk || !version) return setDownload({ status: 'failed', percent: 0 });
+  try {
+    removeDownloads();
+    const dir = downloadDir();
+    dir.create({ intermediates: true, idempotent: true });
+    const target = new File(dir, `plumcast-${version}.apk`);
+    let shown = 0;
+    const file = await File.downloadFileAsync(apk.url, target, {
+      idempotent: true,
+      onProgress: ({ bytesWritten, totalBytes }) => {
+        const percent = downloadPercent(bytesWritten, totalBytes, apk.size);
+        if (percent !== shown && state.latest === version) {
+          shown = percent;
+          setDownload({ status: 'downloading', percent });
+        }
+      },
+    });
+    // A newer release appeared meanwhile: this one is stale.
+    if (state.latest !== version) return removeDownloads();
+    // Cut off or something else: never hand Android a partial file.
+    if (file.size !== apk.size) throw new Error(`APK size ${file.size}, expected ${apk.size}`);
+    readyFile = file;
+    setDownload({ status: 'ready', percent: 100 });
+  } catch (error) {
+    console.warn('Plumcast update download failed', error);
+    removeDownloads();
+    if (state.latest === version) setDownload({ status: 'failed', percent: 0 });
+  }
+}
+
+function install(): boolean {
+  if (FAKE) {
+    setDownload(NO_DOWNLOAD);
+    return true;
+  }
+  if (!native || !readyFile?.exists) {
+    // Gone (cache cleared): start over.
+    readyFile = null;
+    setDownload(NO_DOWNLOAD);
+    return true;
+  }
+  try {
+    return native.install(readyFile.uri);
+  } catch {
+    return false;
+  }
 }

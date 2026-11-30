@@ -16,6 +16,9 @@
       "predictiveBackGestureEnabled": false,
       "package": "com.mrvoje.plumcast",
       "allowBackup": false,
+      "permissions": [
+        "android.permission.REQUEST_INSTALL_PACKAGES"
+      ],
       "blockedPermissions": [
         "android.permission.READ_EXTERNAL_STORAGE",
         "android.permission.WRITE_EXTERNAL_STORAGE"

@@ -1,0 +1,6 @@
+{
+  "name": "plumcast-update",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Plumcast in-app update: opens a downloaded APK in Android's installer (the user confirms there)."
+}
