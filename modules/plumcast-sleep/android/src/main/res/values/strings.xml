@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="plumcast_sleep_admin_label">Plumcast sleep timer</string>
+  <string name="plumcast_sleep_admin_description">Lets the sleep timer turn the screen off when it ends. With HDMI-CEC the TV turns off too. Plumcast uses nothing else.</string>
+  <string name="plumcast_sleep_admin_explanation">Allow this so the sleep timer can turn the TV off when it ends. Plumcast only uses "lock the screen".</string>
+</resources>

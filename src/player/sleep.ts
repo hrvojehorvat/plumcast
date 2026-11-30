@@ -28,7 +28,7 @@ export interface SleepGuide {
 }
 
 /** Which sleep dialog is open over the player. */
-export type SleepMenu = 'none' | 'picker' | 'custom';
+export type SleepMenu = 'none' | 'picker' | 'custom' | 'permission';
 
 interface SleepUi {
   menu: SleepMenu;

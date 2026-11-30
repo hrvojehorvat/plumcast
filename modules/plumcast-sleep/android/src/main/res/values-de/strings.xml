@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="plumcast_sleep_admin_label">Plumcast Schlaf-Timer</string>
+  <string name="plumcast_sleep_admin_description">Damit kann der Schlaf-Timer am Ende den Bildschirm ausschalten. Mit HDMI-CEC schaltet sich auch der Fernseher aus. Plumcast nutzt sonst nichts.</string>
+  <string name="plumcast_sleep_admin_explanation">Erlaube das, damit der Schlaf-Timer am Ende den Fernseher ausschalten kann. Plumcast nutzt nur „Bildschirm sperren“.</string>
+</resources>

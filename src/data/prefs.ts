@@ -32,10 +32,12 @@ export interface Prefs {
   appearance: 'dark' | 'light' | 'device';
   /** Player → Sleep → Custom: the minutes typed last time, offered again (src/core/sleepTimer.ts). */
   sleepCustomMinutes: number;
+  /** The sleep timer asked once whether it may turn the TV off (src/player/screenOff.ts); Settings can ask again. */
+  sleepAdminAsked: boolean;
 }
 
 export const EPG_OFFSET_LIMIT = 12;
-const DEFAULTS: Prefs = { epgOffsetHours: 0, clock24: true, lang: null, streamFormat: 'ts', liveDelay: DEFAULT_LIVE_DELAY, playbackStats: false, liveStats: false, movieBuffer: DEFAULT_BUFFER_CHOICE, guideAuto: true, updateCheck: true, appearance: 'dark', sleepCustomMinutes: DEFAULT_CUSTOM };
+const DEFAULTS: Prefs = { epgOffsetHours: 0, clock24: true, lang: null, streamFormat: 'ts', liveDelay: DEFAULT_LIVE_DELAY, playbackStats: false, liveStats: false, movieBuffer: DEFAULT_BUFFER_CHOICE, guideAuto: true, updateCheck: true, appearance: 'dark', sleepCustomMinutes: DEFAULT_CUSTOM, sleepAdminAsked: false };
 const KEY = 'prefs';
 
 let prefs: Prefs = DEFAULTS;
@@ -103,5 +105,6 @@ function sanitize(p: Prefs): Prefs {
     updateCheck: p.updateCheck !== false,
     appearance: p.appearance === 'light' || p.appearance === 'device' ? p.appearance : 'dark',
     sleepCustomMinutes: cleanCustom(p.sleepCustomMinutes),
+    sleepAdminAsked: p.sleepAdminAsked === true,
   };
 }

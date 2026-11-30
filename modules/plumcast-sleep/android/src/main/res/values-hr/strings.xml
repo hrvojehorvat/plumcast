@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="plumcast_sleep_admin_label">Plumcast timer za spavanje</string>
+  <string name="plumcast_sleep_admin_description">Omogućuje timeru za spavanje da na kraju ugasi zaslon. S HDMI-CEC-om se gasi i TV. Plumcast ne koristi ništa drugo.</string>
+  <string name="plumcast_sleep_admin_explanation">Dopusti ovo kako bi timer za spavanje na kraju mogao ugasiti TV. Plumcast koristi samo „zaključaj zaslon”.</string>
+</resources>

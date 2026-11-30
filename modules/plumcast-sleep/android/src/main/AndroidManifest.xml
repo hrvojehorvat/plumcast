@@ -1,0 +1,17 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <application>
+    <!-- Sleep timer (.ai/specs/sleep-timer.md): device admin with the force-lock policy only, so the app can turn
+         the screen off when the timer ends. Android shows the label and description on its permission screen. -->
+    <receiver
+      android:name="com.mrvoje.plumcast.sleep.SleepAdminReceiver"
+      android:exported="true"
+      android:label="@string/plumcast_sleep_admin_label"
+      android:description="@string/plumcast_sleep_admin_description"
+      android:permission="android.permission.BIND_DEVICE_ADMIN">
+      <meta-data android:name="android.app.device_admin" android:resource="@xml/plumcast_sleep_admin" />
+      <intent-filter>
+        <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
+      </intent-filter>
+    </receiver>
+  </application>
+</manifest>

@@ -4,11 +4,13 @@ import { formatCountdown, parseMinutes, SLEEP_PRESETS, sleepPhase, stepMinutes, 
 import { getPrefs, setPrefs, usePrefs } from '../data/prefs';
 import { useI18n } from '../ui/i18n';
 import { Icon } from '../ui/Icon';
+import { Dialog } from '../ui/Dialog';
 import { PickerDialog, type PickerOption } from '../ui/PickerDialog';
 import { Text } from '../ui/Text';
 import { colors, font, radius } from '../ui/tokens';
 import { useTimeFormat } from '../ui/useTimeFormat';
 import { playerStyles } from './parts';
+import { screenOff } from './screenOff';
 import { sleepTimer, sleepUi, useSleepTimer, useSleepUi, type SleepGuide } from './sleep';
 import { livePlayer, moviePlayer } from './store';
 import { usePlayerKeys } from './usePlayerKeys';
@@ -43,17 +45,34 @@ export function SleepHost() {
     <View style={styles.layer} pointerEvents="box-none">
       {menu === 'picker' ? <SleepPicker timer={timer} guide={guide} now={now} /> : null}
       {menu === 'custom' ? <CustomMinutes /> : null}
+      {menu === 'permission' ? <AskPermission /> : null}
       {warning ? <StillWatching timer={timer} guide={guide} now={now} /> : null}
     </View>
   );
 }
 
-/** Time is up: the player closes (a movie keeps its position, as with Back). Turning the TV off: subphase 3. */
+/** How long the player gets to close (and let go of the stream) before the screen goes off. */
+const TURN_OFF_AFTER_MS = 800;
+
+/**
+ * Time is up: the player closes (a movie keeps its position, as with Back), then the screen turns off (the box
+ * goes to standby; with HDMI-CEC the TV follows). Without the permission only the player closes.
+ */
 function timeUp() {
   sleepTimer.clear();
   sleepUi.close();
   livePlayer.close();
   moviePlayer.close();
+  setTimeout(() => screenOff.turnOff(), TURN_OFF_AFTER_MS);
+}
+
+/**
+ * A timer was just set: the first time, ask whether it may turn the TV off too (only where Android has that
+ * screen and the permission isn't on yet). Otherwise the dialogs close.
+ */
+function timerSet() {
+  if (!getPrefs().sleepAdminAsked && screenOff.canAsk() && !screenOff.isAllowed()) sleepUi.open('permission');
+  else sleepUi.close();
 }
 
 function choiceId(timer: SleepTimer | null): string {
@@ -79,7 +98,8 @@ function SleepPicker({ timer, guide, now }: { timer: SleepTimer | null; guide: S
     if (id === 'off') sleepTimer.clear();
     else if (id === 'programme') sleepTimer.start({ kind: 'programme' }, guide?.nowEnd ?? null);
     else sleepTimer.start({ kind: 'minutes', minutes: Number(id) });
-    sleepUi.close();
+    if (id === 'off') sleepUi.close();
+    else timerSet();
   };
 
   return <PickerDialog title={title} options={options} value={choiceId(timer)} onPick={pick} onClose={sleepUi.close} />;
@@ -95,7 +115,7 @@ function CustomMinutes() {
   const start = () => {
     void setPrefs({ sleepCustomMinutes: minutes });
     sleepTimer.start({ kind: 'minutes', minutes });
-    sleepUi.close();
+    timerSet();
   };
   const step = (direction: 'up' | 'down') => {
     setMinutes((m) => stepMinutes(m, direction));
@@ -160,6 +180,28 @@ function CustomMinutes() {
   );
 }
 
+/** Asked once, after the first timer: Android's own permission screen follows "Allow". */
+function AskPermission() {
+  const { t } = useI18n();
+  const answer = (allow: boolean) => {
+    void setPrefs({ sleepAdminAsked: true });
+    sleepUi.close();
+    if (allow) screenOff.askToAllow();
+  };
+  return (
+    <Dialog
+      onClose={() => answer(false)}
+      actions={[
+        { label: t('sleep.allow'), icon: 'moon', primary: true, onPress: () => answer(true) },
+        { label: t('sleep.notNow'), onPress: () => answer(false) },
+      ]}
+    >
+      <Text size={20} weight="bold">{t('sleep.permissionTitle')}</Text>
+      <Text size={15} color={colors.textSoft} style={styles.text}>{t('sleep.permissionText')}</Text>
+    </Dialog>
+  );
+}
+
 /** The last minute: any key (Back too) or a tap keeps watching for the same period again, and does nothing else. */
 function StillWatching({ timer, guide, now }: { timer: SleepTimer; guide: SleepGuide | null; now: number }) {
   const { t } = useI18n();
@@ -185,6 +227,7 @@ function StillWatching({ timer, guide, now }: { timer: SleepTimer; guide: SleepG
 }
 
 const styles = StyleSheet.create({
+  text: { lineHeight: 22 },
   layer: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 120 },
   dim: { backgroundColor: 'rgba(6,4,10,0.72)' },
   solid: { backgroundColor: colors.bgRaised },
