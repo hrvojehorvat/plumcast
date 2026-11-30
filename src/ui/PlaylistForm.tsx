@@ -147,7 +147,7 @@ export function PlaylistForm({ edited }: { edited: Playlist | null }) {
           <Text size={14} color={values.file ? colors.text : colors.textMuted}>
             {values.file?.name ?? t('playlist.noFile')}
           </Text>
-          <Text size={13} color={problem === 'file' ? '#ff8787' : colors.textFaint}>
+          <Text size={13} color={problem === 'file' ? colors.danger : colors.textFaint}>
             {problem === 'file' ? t('problem.file') : t('playlist.fileHint')}
           </Text>
         </View>
@@ -173,8 +173,8 @@ export function PlaylistForm({ edited }: { edited: Playlist | null }) {
 
       {error ? (
         <View style={styles.error}>
-          <Icon name="alert" size={18} color="#ff8787" />
-          <Text size={14} color="#ffc9c9" style={styles.errorText}>
+          <Icon name="alert" size={18} color={colors.danger} />
+          <Text size={14} color={colors.dangerSoft} style={styles.errorText}>
             {error}
           </Text>
         </View>

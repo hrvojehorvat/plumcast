@@ -13,7 +13,7 @@ export function GuideStatusText({ playlist, size, lines, style }: { playlist: Pl
   const line = useGuideStatusLine(playlist);
   if (!line.text) return null;
   return (
-    <Text size={size} color={line.problem ? '#ffc9c9' : colors.textFaint} numberOfLines={lines} style={style}>
+    <Text size={size} color={line.problem ? colors.dangerSoft : colors.textFaint} numberOfLines={lines} style={style}>
       {line.text}
     </Text>
   );

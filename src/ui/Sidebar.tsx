@@ -156,7 +156,7 @@ const useStyles = themed((colors) => ({
     alignItems: 'center',
     borderRightWidth: 1,
     borderRightColor: colors.border,
-    backgroundColor: 'rgba(255,255,255,0.025)',
+    backgroundColor: colors.rail,
   },
   logo: { marginBottom: 12 },
   items: { gap: 4, alignItems: 'center' },

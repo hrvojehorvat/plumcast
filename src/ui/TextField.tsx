@@ -51,7 +51,7 @@ export function TextField({ label, hint, error, ...input }: Props) {
         )}
       </Focusable>
       {error ? (
-        <Text size={13} color="#ff8787">
+        <Text size={13} color={colors.danger}>
           {error}
         </Text>
       ) : hint ? (
@@ -77,6 +77,6 @@ const useStyles = themed((colors) => ({
     fontSize: 16,
   },
   focused: { borderColor: colors.focusRing },
-  invalid: { borderColor: '#ff8787' },
+  invalid: { borderColor: colors.danger },
   hint: { lineHeight: 18 },
 }));

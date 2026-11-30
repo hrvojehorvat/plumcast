@@ -25,6 +25,27 @@ function Label({ children }: { children: string }) {
   return <Text weight="semibold" size={13} color={colors.textMuted} style={styles.label}>{children.toUpperCase()}</Text>;
 }
 
+/** Settings → Appearance: Dark (default), Light, or Same as device (src/ui/theme.ts). */
+export function AppearanceSettings() {
+  const { t } = useI18n();
+  const styles = useStyles();
+  const { appearance } = usePrefs();
+  return (
+    <View style={styles.section}>
+      <Label>{t('settings.appearance')}</Label>
+      <Segmented<'dark' | 'light' | 'device'>
+        options={[
+          { value: 'dark', label: t('settings.appearanceDark') },
+          { value: 'light', label: t('settings.appearanceLight') },
+          { value: 'device', label: t('settings.langDevice') },
+        ]}
+        value={appearance}
+        onChange={(v) => void setPrefs({ appearance: v })}
+      />
+    </View>
+  );
+}
+
 /** Settings → Language. */
 export function LanguageSettings() {
   const styles = useStyles();

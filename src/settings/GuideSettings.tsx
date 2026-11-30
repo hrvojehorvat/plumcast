@@ -64,7 +64,7 @@ function GuideUpdate({ playlist }: { playlist: Playlist }) {
   return (
     <View style={styles.item}>
       <Text weight="semibold" size={16} numberOfLines={1}>{playlist.name}</Text>
-      {line.text ? <Text size={13} color={line.problem ? '#ffc9c9' : colors.textMuted} style={styles.hint}>{line.text}</Text> : null}
+      {line.text ? <Text size={13} color={line.problem ? colors.dangerSoft : colors.textMuted} style={styles.hint}>{line.text}</Text> : null}
       <Row>
         {line.busy ? (
           <Button icon="stop" label={t('sync.stop')} onPress={cancelGuideSync} />

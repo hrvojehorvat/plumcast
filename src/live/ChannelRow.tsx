@@ -82,7 +82,7 @@ const useStyles = themed((colors) => ({
   },
   focused: { borderColor: colors.focusRing, backgroundColor: colors.accentSoft },
   num: { width: 26, textAlign: 'right' },
-  logoBox: { alignItems: 'center', justifyContent: 'center', borderRadius: 8, backgroundColor: 'rgba(255,255,255,0.06)' },
+  logoBox: { alignItems: 'center', justifyContent: 'center', borderRadius: 8, backgroundColor: colors.logoBox },
   texts: { flex: 1, minWidth: 0, gap: 2 },
   nowLine: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   nowTitle: { flexShrink: 1 },

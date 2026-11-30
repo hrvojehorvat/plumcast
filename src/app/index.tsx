@@ -198,8 +198,8 @@ function PlaylistCard({ playlist }: { playlist: Playlist }) {
       {busy && syncing?.progress ? <SyncProgressBar progress={syncing.progress} /> : null}
       {error ? (
         <View style={styles.error}>
-          <Icon name="alert" size={18} color="#ff8787" />
-          <Text size={14} color="#ffc9c9" style={styles.errorText}>{`${t('sync.failed')}: ${errorText(t, error)}`}</Text>
+          <Icon name="alert" size={18} color={colors.danger} />
+          <Text size={14} color={colors.dangerSoft} style={styles.errorText}>{`${t('sync.failed')}: ${errorText(t, error)}`}</Text>
         </View>
       ) : null}
 

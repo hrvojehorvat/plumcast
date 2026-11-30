@@ -27,7 +27,7 @@ export function Button({ label, onPress, variant = 'secondary', icon, disabled, 
   const colors = useColors();
   const styles = useStyles();
   const inactive = disabled || busy;
-  const fg = variant === 'primary' ? '#ffffff' : variant === 'danger' ? '#ff8787' : colors.text;
+  const fg = variant === 'primary' ? '#ffffff' : variant === 'danger' ? colors.danger : colors.text;
   return (
     <Focusable accessibilityLabel={label} onSelect={inactive ? undefined : onPress} focusRef={focusRef} onFocus={onFocus} onBlur={onBlur}>
       {({ isFocused }) => (

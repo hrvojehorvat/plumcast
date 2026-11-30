@@ -1,7 +1,7 @@
 import { createContext, createElement, useContext, type ReactNode } from 'react';
 import { StyleSheet, useColorScheme } from 'react-native';
 import { usePrefs } from '../data/prefs';
-import { darkColors, paletteFor, type Palette } from './tokens';
+import { darkColors, lightColors, paletteFor, type Palette } from './tokens';
 
 /**
  * Light and dark mode (Settings → Appearance: Dark / Light / Same as device; .ai/specs/light-mode.md).
@@ -28,6 +28,11 @@ export function useColors(): Palette {
 }
 
 type Styles = Parameters<typeof StyleSheet.create>[0];
+
+/** Light mode is on (for the status bar and anything that must contrast with the page, not follow it). */
+export function useIsLight(): boolean {
+  return useColors() === lightColors;
+}
 
 export function themed<T extends Styles>(make: (colors: Palette) => T): () => T {
   const sheets = new Map<Palette, T>();

@@ -1,5 +1,5 @@
 import { router, usePathname } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SpatialNavigationView } from 'react-tv-space-navigation';
 import type { MessageKey } from '../core/i18n';
@@ -8,12 +8,13 @@ import { Focusable } from './Focusable';
 import { useI18n } from './i18n';
 import { Icon } from './Icon';
 import { Text } from './Text';
-import { useColors } from './theme';
+import { themed, useColors } from './theme';
 
 const TAB_LABEL: Partial<Record<NavKey, MessageKey>> = { live: 'tab.live', guide: 'tab.guide' };
 
 /** Phone bottom tabs: Home, Live, Guide, Movies, More. */
 export function TabBar() {
+  const styles = useStyles();
   const colors = useColors();
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
@@ -51,14 +52,14 @@ export function TabBar() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   bar: {
     paddingTop: 10,
     paddingHorizontal: 8,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(255,255,255,0.08)',
-    backgroundColor: 'rgba(18,15,26,0.92)',
+    borderTopColor: colors.barBorder,
+    backgroundColor: colors.bar,
   },
   tab: { flex: 1 },
   inner: { minHeight: 44, alignItems: 'center', justifyContent: 'center', gap: 4 },
-});
+}));
