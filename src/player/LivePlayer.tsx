@@ -16,6 +16,7 @@ import { useStreamUrl } from '../live/useLive';
 import { useI18n } from '../ui/i18n';
 import { Icon } from '../ui/Icon';
 import { Text } from '../ui/Text';
+import { StayDark } from '../ui/theme';
 import { colors } from '../ui/tokens';
 import { moveAcrossLines, type ButtonRect } from './barNav';
 import { addDigit, type PlayerKey } from './keys';
@@ -34,9 +35,15 @@ const DIGIT_MS = 1500;
 export function LivePlayerHost() {
   const session = useLiveSession();
   const vod = useVodSession();
-  if (vod) return <VodPlayer key={vodKey(vod)} session={vod} />;
+  // The players sit over the picture: dark in light mode too (src/ui/theme.ts).
+  if (vod)
+    return (
+      <StayDark>
+        <VodPlayer key={vodKey(vod)} session={vod} />
+      </StayDark>
+    );
   if (!session) return null;
-  return session.replay ? <ReplayPlayer session={session} replay={session.replay} /> : <LivePlayer session={session} />;
+  return <StayDark>{session.replay ? <ReplayPlayer session={session} replay={session.replay} /> : <LivePlayer session={session} />}</StayDark>;
 }
 
 interface Playback {

@@ -1,8 +1,9 @@
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { CurrentMark } from '../ui/CurrentMark';
 import { Icon, type IconName } from '../ui/Icon';
 import { Text } from '../ui/Text';
-import { colors, radius } from '../ui/tokens';
+import { radius } from '../ui/tokens';
+import { themed, useColors } from '../ui/theme';
 
 /** Height of one row in a category column (row plus gap). */
 export const CATEGORY_ITEM = 40;
@@ -12,6 +13,8 @@ export const CATEGORY_ITEM = 40;
  * fill and ring; the open category only a thin bar, so the remote focus never shows twice.
  */
 export function CategoryRow({ name, count, icon, selected, focused }: { name: string; count: number | null; icon?: IconName | null; selected: boolean; focused: boolean }) {
+  const colors = useColors();
+  const styles = useStyles();
   return (
     <View style={[styles.category, focused && styles.focused]}>
       {selected && !focused ? <CurrentMark /> : null}
@@ -24,7 +27,7 @@ export function CategoryRow({ name, count, icon, selected, focused }: { name: st
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   flex: { flex: 1 },
   category: {
     height: CATEGORY_ITEM - 4,
@@ -38,4 +41,4 @@ const styles = StyleSheet.create({
     borderColor: 'transparent',
   },
   focused: { borderColor: colors.focusRing, backgroundColor: colors.accentSoft },
-});
+}));

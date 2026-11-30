@@ -1,6 +1,7 @@
+import { createContext, createElement, useContext, type ReactNode } from 'react';
 import { StyleSheet, useColorScheme } from 'react-native';
 import { usePrefs } from '../data/prefs';
-import { paletteFor, type Palette } from './tokens';
+import { darkColors, paletteFor, type Palette } from './tokens';
 
 /**
  * Light and dark mode (Settings → Appearance: Dark / Light / Same as device; .ai/specs/light-mode.md).
@@ -12,10 +13,18 @@ import { paletteFor, type Palette } from './tokens';
  * Each palette's sheet is built once and reused, so switching is live and costs nothing per render.
  */
 
+const AlwaysDark = createContext(false);
+
+/** Everything inside stays dark in both modes: the video player and its panels sit over the picture. */
+export function StayDark({ children }: { children: ReactNode }) {
+  return createElement(AlwaysDark.Provider, { value: true }, children);
+}
+
 export function useColors(): Palette {
   const { appearance } = usePrefs();
   const scheme = useColorScheme();
-  return paletteFor(appearance, scheme);
+  const dark = useContext(AlwaysDark);
+  return dark ? darkColors : paletteFor(appearance, scheme);
 }
 
 type Styles = Parameters<typeof StyleSheet.create>[0];

@@ -14,11 +14,12 @@ import { useI18n } from '../ui/i18n';
 import { Icon } from '../ui/Icon';
 import { setBackStep } from '../ui/lastKey';
 import { Text } from '../ui/Text';
-import { colors, radius } from '../ui/tokens';
+import { radius } from '../ui/tokens';
 import { useQuery } from '../ui/useQuery';
 import { useTimeFormat } from '../ui/useTimeFormat';
 import { ChannelLogo } from './ChannelRow';
 import { useDebounced, useStreamUrl } from './useLive';
+import { themed, useColors } from '../ui/theme';
 
 const NOTICE_MS = 2500;
 /** Programmes shown before and after the one on now. */
@@ -58,6 +59,8 @@ export function PreviewPane({
   /** Back while in the pane: to the channel list. */
   onBack: () => void;
 }) {
+  const colors = useColors();
+  const styles = useStyles();
   const { t } = useI18n();
   const formatTime = useTimeFormat();
   // An earlier programme picked to play here, instead of live (per channel).
@@ -308,7 +311,7 @@ export function PreviewPane({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   pane: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 170, gap: 10, paddingTop: 2 },
   flex: { flex: 1 },
   video: { width: '100%', aspectRatio: 16 / 9, borderRadius: radius.lg, overflow: 'hidden', backgroundColor: '#000', borderWidth: 2, borderColor: colors.border },
@@ -330,4 +333,4 @@ const styles = StyleSheet.create({
   track: { height: 3, borderRadius: 2, backgroundColor: colors.glass, overflow: 'hidden' },
   fill: { height: 3, backgroundColor: colors.accent },
   desc: { lineHeight: 16 },
-});
+}));

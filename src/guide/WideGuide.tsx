@@ -24,7 +24,7 @@ import { Focusable } from '../ui/Focusable';
 import { Icon, type IconName } from '../ui/Icon';
 import { useI18n } from '../ui/i18n';
 import { Text } from '../ui/Text';
-import { colors, radius, tv } from '../ui/tokens';
+import { radius, tv } from '../ui/tokens';
 import { setBackStep, whenEnteredSideways } from '../ui/lastKey';
 import { useLatest } from '../ui/useQuery';
 import { useOpenRight, useSectionEntry } from '../ui/useOpenRight';
@@ -33,6 +33,7 @@ import { ProgrammeDialog } from './ProgrammeDialog';
 import { useChannelProgrammes } from './useGuide';
 import { GuideStatusText } from './GuideStatusText';
 import { useGuideScreen } from './useGuideScreen';
+import { themed, useColors } from '../ui/theme';
 
 const ROW = 46;
 const ROW_GAP = 5;
@@ -46,6 +47,8 @@ const floorHalfHour = (ms: number) => Math.floor(ms / HALF_HOUR) * HALF_HOUR;
 
 /** The TV / desktop guide: channels down, time across, remote focus moves through programmes. */
 export function WideGuide({ playlist }: { playlist: Playlist }) {
+  const colors = useColors();
+  const styles = useStyles();
   const { t, lang } = useI18n();
   const guide = useGuideScreen(playlist);
   const busy = useGuideBusy(playlist.id);
@@ -250,6 +253,8 @@ function categoryIcon(id: string): IconName | null {
 }
 
 function DayChip({ label, selected, onFocus, onSelect }: { label: string; selected: boolean; onFocus: () => void; onSelect: () => void }) {
+  const colors = useColors();
+  const styles = useStyles();
   return (
     <Focusable accessibilityLabel={label} onFocus={onFocus} onSelect={onSelect}>
       {({ isFocused }) => (
@@ -263,6 +268,8 @@ function DayChip({ label, selected, onFocus, onSelect }: { label: string; select
 
 /** Half-hour marks above the grid. */
 function Ruler({ viewStart, visibleMs, pxPerMin }: { viewStart: number; visibleMs: number; pxPerMin: number }) {
+  const colors = useColors();
+  const styles = useStyles();
   const time = useTimeFormat();
   const marks: number[] = [];
   for (let m = floorHalfHour(viewStart); m < viewStart + visibleMs; m += HALF_HOUR) if (m >= viewStart) marks.push(m);
@@ -299,6 +306,8 @@ interface RowProps {
  * the day belongs to exactly one cell, so moving up/down lands on the programme at that time.
  */
 const GuideRow = memo(function GuideRow({ playlist, channel, day, dayEnd, viewStart, pxPerMin, width, trackWidth, now, onEnter, onFocusCell, onOpen, onWatch }: RowProps) {
+  const colors = useColors();
+  const styles = useStyles();
   const { t } = useI18n();
   const programmes = useChannelProgrammes(playlist, channel.epgId, day, dayEnd);
   const cells = useMemo(() => layoutRow(programmes ?? [], day, dayEnd), [programmes, day, dayEnd]);
@@ -382,6 +391,8 @@ function ProgrammeCell({ focusRef, cell, viewStart, pxPerMin, now, replay, empty
   onFocus: () => void;
   onSelect: () => void;
 }) {
+  const colors = useColors();
+  const styles = useStyles();
   const time = useTimeFormat();
   const left = ((cell.start - viewStart) / 60_000) * pxPerMin;
   const width = Math.max(4, ((cell.end - cell.start) / 60_000) * pxPerMin - 4);
@@ -421,7 +432,7 @@ function ProgrammeCell({ focusRef, cell, viewStart, pxPerMin, now, replay, empty
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   flex: { flex: 1 },
   cellTime: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   root: { flex: 1, flexDirection: 'row', gap: tv.gap, paddingHorizontal: tv.padX, paddingTop: tv.padTop, paddingBottom: tv.padBottom, backgroundColor: colors.bg },
@@ -462,4 +473,4 @@ const styles = StyleSheet.create({
   cellEmpty: { backgroundColor: colors.glass },
   cellFocused: { backgroundColor: colors.text, borderColor: colors.focusRing },
   nowLine: { position: 'absolute', top: 0, bottom: 0, width: 2, backgroundColor: colors.accent },
-});
+}));

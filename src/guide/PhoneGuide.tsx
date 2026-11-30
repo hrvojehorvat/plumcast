@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { BackHandler, FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { BackHandler, FlatList, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { canReplay } from '../core/catchup';
 import type { Programme } from '../core/epg';
@@ -12,15 +12,18 @@ import { ChannelRow, ROW_GAP, ROW_HEIGHT } from '../live/ChannelRow';
 import { useI18n } from '../ui/i18n';
 import { Icon } from '../ui/Icon';
 import { Text } from '../ui/Text';
-import { colors, radius } from '../ui/tokens';
+import { radius } from '../ui/tokens';
 import { useTimeFormat } from '../ui/useTimeFormat';
 import { ProgrammeDialog } from './ProgrammeDialog';
 import { useChannelProgrammes } from './useGuide';
 import { GuideStatusText } from './GuideStatusText';
 import { useGuideScreen } from './useGuideScreen';
+import { themed, useColors } from '../ui/theme';
 
 /** Phones: pick a day and a category, tap a channel to see its programmes for that day. */
 export function PhoneGuide({ playlist }: { playlist: Playlist }) {
+  const colors = useColors();
+  const styles = useStyles();
   const { t, lang } = useI18n();
   const insets = useSafeAreaInsets();
   const guide = useGuideScreen(playlist);
@@ -96,6 +99,7 @@ export function PhoneGuide({ playlist }: { playlist: Playlist }) {
 }
 
 function Chips({ children }: { children: React.ReactNode }) {
+  const styles = useStyles();
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipsScroll} contentContainerStyle={styles.chips}>
       {children}
@@ -104,6 +108,8 @@ function Chips({ children }: { children: React.ReactNode }) {
 }
 
 function Chip({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
+  const colors = useColors();
+  const styles = useStyles();
   return (
     <Pressable onPress={onPress} style={[styles.chip, on && styles.chipOn]}>
       <Text weight={on ? 'semibold' : 'medium'} size={14} color={on ? colors.text : colors.textSoft}>{label}</Text>
@@ -115,6 +121,8 @@ const PROGRAMME_ROW = 64;
 
 /** One channel's programmes on one day, scrolled to what's on now. */
 function DayList({ playlist, channel, day, onOpen }: { playlist: Playlist; channel: Channel; day: number; onOpen: (p: Programme) => void }) {
+  const colors = useColors();
+  const styles = useStyles();
   const { t } = useI18n();
   const time = useTimeFormat();
   const now = useNow(30_000);
@@ -151,7 +159,7 @@ function DayList({ playlist, channel, day, onOpen }: { playlist: Playlist; chann
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   flex: { flex: 1 },
   root: { flex: 1, backgroundColor: colors.bg },
   head: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20 },
@@ -166,4 +174,4 @@ const styles = StyleSheet.create({
   programme: { height: PROGRAMME_ROW - 6, marginBottom: 6, flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 14, borderRadius: radius.md, backgroundColor: colors.glass },
   programmeLive: { backgroundColor: colors.accentSoft },
   time: { width: 64 },
-});
+}));
