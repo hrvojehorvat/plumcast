@@ -7,6 +7,7 @@ import { canRefresh } from '../core/playlistForm';
 import type { Playlist } from '../data/playlists';
 import { activePlaylist, playlists, usePlaylists } from '../data/store';
 import { QuickLinks } from '../home/QuickLinks';
+import { UpdatePill } from '../home/UpdatePill';
 import { useHomeRows } from '../home/useHome';
 import { ChannelTile, tileHeight } from '../live/ChannelTile';
 import { MoviePoster } from '../movies/Poster';
@@ -88,7 +89,12 @@ function ActiveHome({ playlist, others }: { playlist: Playlist; others: Playlist
   const openSeries = (id: string) => router.push(`/series/${encodeURIComponent(id)}`);
 
   return (
-    <Screen title={t('nav.home')} aside={<AccountBusyPill playlist={playlist} />}>
+    <Screen title={t('nav.home')} aside={
+        <>
+          <UpdatePill />
+          <AccountBusyPill playlist={playlist} />
+        </>
+      }>
       <QuickLinks playlist={playlist} />
       {rows.continuing.length ? (
         <Shelf

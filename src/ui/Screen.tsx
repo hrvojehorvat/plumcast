@@ -13,6 +13,11 @@ import { useWideLayout } from './useWideLayout';
 export function Screen({ title, aside, children }: { title: string; aside?: ReactNode; children?: ReactNode }) {
   const wide = useWideLayout();
   const insets = useSafeAreaInsets();
+  const heading = (
+    <Text weight="bold" size={wide ? tv.title + 4 : 30} style={styles.title} accessibilityRole="header">
+      {title}
+    </Text>
+  );
   return (
     <SpatialNavigationScrollView
       useNativeScroll
@@ -20,16 +25,26 @@ export function Screen({ title, aside, children }: { title: string; aside?: Reac
       style={styles.root}
       contentContainerStyle={wide ? styles.wide : { ...styles.narrow, paddingTop: insets.top + 16 }}
     >
-      <View style={styles.head}>
-        <Text weight="bold" size={wide ? tv.title + 4 : 30} style={styles.title} accessibilityRole="header">
-          {title}
-        </Text>
-        {/* Small status on the right of the headline (e.g. Home's "someone else is watching"); not focusable. */}
-        {aside}
-      </View>
-      <SpatialNavigationView direction="vertical" style={styles.body}>
-        {children}
-      </SpatialNavigationView>
+      {aside === undefined ? (
+        <>
+          {heading}
+          <SpatialNavigationView direction="vertical" style={styles.body}>
+            {children}
+          </SpatialNavigationView>
+        </>
+      ) : (
+        // Small things right of the headline (Home's update and account pills). They can hold a button, so the
+        // headline row joins the page's focus column: ▲ from the first row reaches it.
+        <SpatialNavigationView direction="vertical">
+          <SpatialNavigationView direction="horizontal" style={styles.head}>
+            {heading}
+            <View style={styles.aside}>{aside}</View>
+          </SpatialNavigationView>
+          <SpatialNavigationView direction="vertical" style={styles.body}>
+            {children}
+          </SpatialNavigationView>
+        </SpatialNavigationView>
+      )}
     </SpatialNavigationScrollView>
   );
 }
@@ -53,6 +68,7 @@ const styles = StyleSheet.create({
   wide: { paddingHorizontal: tv.padX + 8, paddingTop: tv.padTop, paddingBottom: 32 },
   narrow: { paddingHorizontal: 20, paddingBottom: 24 },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  aside: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   title: { letterSpacing: -1, flexShrink: 1 },
   body: { marginTop: 16, gap: 16 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },

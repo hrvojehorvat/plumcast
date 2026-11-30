@@ -26,7 +26,9 @@ export interface UpdateState {
   latest: string | null;
 }
 
-export const appVersion = (): string => Constants.expoConfig?.version ?? '';
+/** This app's version. Dev builds may pretend to be older (EXPO_PUBLIC_DEV_APP_VERSION in .env.local) to see the pill. */
+export const appVersion = (): string =>
+  (__DEV__ ? process.env.EXPO_PUBLIC_DEV_APP_VERSION : undefined) || (Constants.expoConfig?.version ?? '');
 
 let state: UpdateState = { status: 'idle', latest: null };
 const listeners = new Set<() => void>();
