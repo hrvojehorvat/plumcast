@@ -25,10 +25,12 @@ export interface Prefs {
   movieBuffer: BufferChoice;
   /** Updates the TV guide by itself when the app is idle; off = only the Update button and Plum. */
   guideAuto: boolean;
+  /** Settings → About: ask GitHub now and then whether a newer Plumcast exists (src/data/updates.ts); never installs. */
+  updateCheck: boolean;
 }
 
 export const EPG_OFFSET_LIMIT = 12;
-const DEFAULTS: Prefs = { epgOffsetHours: 0, clock24: true, lang: null, streamFormat: 'ts', liveDelay: DEFAULT_LIVE_DELAY, playbackStats: false, liveStats: false, movieBuffer: DEFAULT_BUFFER_CHOICE, guideAuto: true };
+const DEFAULTS: Prefs = { epgOffsetHours: 0, clock24: true, lang: null, streamFormat: 'ts', liveDelay: DEFAULT_LIVE_DELAY, playbackStats: false, liveStats: false, movieBuffer: DEFAULT_BUFFER_CHOICE, guideAuto: true, updateCheck: true };
 const KEY = 'prefs';
 
 let prefs: Prefs = DEFAULTS;
@@ -82,5 +84,6 @@ function sanitize(p: Prefs): Prefs {
     liveStats: p.liveStats === true,
     movieBuffer: isBufferChoice(p.movieBuffer) ? p.movieBuffer : DEFAULT_BUFFER_CHOICE,
     guideAuto: p.guideAuto !== false,
+    updateCheck: p.updateCheck !== false,
   };
 }

@@ -1,0 +1,51 @@
+import { describe, expect, it } from 'vitest';
+import { isNewer, latestReleaseVersion, parseVersion, shouldCheck, UPDATE_CHECK_EVERY_MS } from './version';
+
+describe('versions', () => {
+  it('reads app versions and release tags', () => {
+    expect(parseVersion('1.5.0')).toEqual([1, 5, 0]);
+    expect(parseVersion('v1.10.2')).toEqual([1, 10, 2]);
+    expect(parseVersion('v1.6.0-beta')).toBeNull();
+    expect(parseVersion('latest')).toBeNull();
+    expect(parseVersion(undefined)).toBeNull();
+  });
+
+  it('compares number by number, not as text', () => {
+    expect(isNewer('v1.10.0', '1.9.0')).toBe(true);
+    expect(isNewer('v1.6.0', '1.5.0')).toBe(true);
+    expect(isNewer('v2.0.0', '1.9.9')).toBe(true);
+    expect(isNewer('v1.5.0', '1.5.0')).toBe(false);
+    expect(isNewer('v1.4.0', '1.5.0')).toBe(false);
+  });
+
+  it('never calls something unreadable an update', () => {
+    expect(isNewer('nonsense', '1.5.0')).toBe(false);
+    expect(isNewer('v1.6.0', '')).toBe(false);
+  });
+});
+
+describe('the latest release answer', () => {
+  it('takes the tag of a published release', () => {
+    expect(latestReleaseVersion({ tag_name: 'v1.6.0', draft: false, prerelease: false })).toBe('1.6.0');
+  });
+
+  it('ignores drafts, pre-releases, odd tags and errors', () => {
+    expect(latestReleaseVersion({ tag_name: 'v1.6.0', prerelease: true })).toBeNull();
+    expect(latestReleaseVersion({ tag_name: 'v1.6.0', draft: true })).toBeNull();
+    expect(latestReleaseVersion({ tag_name: 'test-build' })).toBeNull();
+    expect(latestReleaseVersion({ message: 'API rate limit exceeded' })).toBeNull();
+    expect(latestReleaseVersion(null)).toBeNull();
+  });
+});
+
+describe('how often it checks by itself', () => {
+  it('checks once every 12 h', () => {
+    expect(shouldCheck(null, 1_000)).toBe(true);
+    expect(shouldCheck(0, UPDATE_CHECK_EVERY_MS - 1)).toBe(false);
+    expect(shouldCheck(0, UPDATE_CHECK_EVERY_MS)).toBe(true);
+  });
+
+  it('checks again when the clock went back (a last check "in the future")', () => {
+    expect(shouldCheck(10 * UPDATE_CHECK_EVERY_MS, 1_000)).toBe(true);
+  });
+});
