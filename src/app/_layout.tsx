@@ -14,6 +14,7 @@ import { backAction } from '../core/nav';
 import { playlists } from '../data/store';
 import { useGuideAutoUpdate } from '../guide/useGuideAutoUpdate';
 import { useAccountBusyWatch } from '../live/accountBusy';
+import { useUpdateWatch } from '../data/updates';
 import { LivePlayerHost } from '../player/LivePlayer';
 import { I18nProvider } from '../ui/i18n';
 import { stepBack } from '../ui/lastKey';
@@ -47,6 +48,7 @@ function Shell() {
   useSectionBack(wide);
   useGuideAutoUpdate();
   useAccountBusyWatch();
+  useUpdateWatch();
   return (
     <SpatialNavigationRoot>
       <SpatialNavigationView direction={wide ? 'horizontal' : 'vertical'} style={styles.root}>

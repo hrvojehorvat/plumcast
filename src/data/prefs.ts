@@ -50,6 +50,15 @@ export function getPrefs(): Prefs {
   return prefs;
 }
 
+let markLoaded: () => void = () => undefined;
+/**
+ * Resolves once the saved preferences are read (or failed to read). Work that must respect a switch the user
+ * turned off (the update check sends a request) waits for this instead of trusting the defaults.
+ */
+export const prefsLoaded = new Promise<void>((resolve) => {
+  markLoaded = resolve;
+});
+
 /** Loads saved preferences; the defaults stay if storage can't be read. */
 export async function loadPrefs() {
   try {
@@ -58,6 +67,8 @@ export async function loadPrefs() {
     listeners.forEach((l) => l());
   } catch (error) {
     console.warn('Plumcast preferences could not be read', error);
+  } finally {
+    markLoaded();
   }
 }
 

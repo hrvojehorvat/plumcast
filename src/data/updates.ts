@@ -5,7 +5,7 @@ import { getJson } from '../core/http';
 import { isNewer, latestReleaseVersion, shouldCheck, UPDATE_CHECK_EVERY_MS } from '../core/version';
 import { getSetting, setSetting } from './db';
 import { appFetch } from './net';
-import { getPrefs, subscribePrefs } from './prefs';
+import { getPrefs, prefsLoaded, subscribePrefs } from './prefs';
 
 /**
  * Settings → About → Check for updates: asks GitHub which release is the latest (one request, nothing sent but
@@ -58,6 +58,8 @@ export function checkForUpdates({ force = false }: { force?: boolean } = {}): Pr
   if (running) return running;
   running = (async () => {
     try {
+      // The saved switch, not the default: someone who turned it off gets no request, not even at start.
+      await prefsLoaded;
       if (!force && !getPrefs().updateCheck) return;
       const last = Number(await getSetting(CHECKED_AT)) || null;
       // After a restart within the 12 h: show what the last check found, without asking again.

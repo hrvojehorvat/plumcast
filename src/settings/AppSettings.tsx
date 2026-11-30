@@ -7,6 +7,7 @@ import { LIVE_DELAYS, liveDelayMs, prefsForDelay, prefsForFormat, type LiveDelay
 import { allowedFormat, type StreamFormat } from '../core/streams';
 import { clearGuideCache } from '../data/guide';
 import { setPrefs, usePrefs } from '../data/prefs';
+import { checkForUpdates, useUpdateState } from '../data/updates';
 import { activePlaylist, usePlaylists } from '../data/store';
 import { lastBufferLevel } from '../player/useBufferLevel';
 import { Button } from '../ui/Button';
@@ -120,6 +121,41 @@ export function PlaybackSettings() {
   );
 }
 
+/** Settings → About → Check for updates (src/data/updates.ts): a switch, what the last check found, Check now. */
+function UpdateSettings() {
+  const { t } = useI18n();
+  const { updateCheck } = usePrefs();
+  const update = useUpdateState();
+  const status =
+    update.status === 'checking'
+      ? t('settings.updateChecking')
+      : update.status === 'available' && update.latest
+        ? t('settings.updateAvailable', { v: update.latest })
+        : update.status === 'current'
+          ? t('settings.updateCurrent')
+          : update.status === 'failed'
+            ? t('settings.updateFailed')
+            : null;
+  return (
+    <View style={[styles.item, styles.subsection]}>
+      <Text weight="semibold" size={16}>{t('settings.updates')}</Text>
+      <Text size={13} color={colors.textMuted} style={styles.hint}>{t('settings.updatesHint')}</Text>
+      <Segmented<'off' | 'on'>
+        options={[
+          { value: 'off', label: t('settings.statsOff') },
+          { value: 'on', label: t('settings.statsOn') },
+        ]}
+        value={updateCheck ? 'on' : 'off'}
+        onChange={(v) => void setPrefs({ updateCheck: v === 'on' })}
+      />
+      {status ? <Text size={13} color={update.status === 'available' ? colors.accentLight : colors.textMuted}>{status}</Text> : null}
+      <Row style={styles.center}>
+        <Button icon="refresh" label={t('settings.checkNow')} busy={update.status === 'checking'} onPress={() => void checkForUpdates({ force: true })} />
+      </Row>
+    </View>
+  );
+}
+
 /** Settings → Storage and About. */
 export function StorageAndAbout() {
   const { t } = useI18n();
@@ -150,6 +186,7 @@ export function StorageAndAbout() {
         <Label>{t('settings.about')}</Label>
         <Text weight="semibold" size={16}>{`Plumcast${version ? ` · ${t('settings.version', { v: version })}` : ''}`}</Text>
         <Text size={13} color={colors.textMuted} style={styles.hint}>{t('settings.aboutText')}</Text>
+        <UpdateSettings />
       </View>
     </>
   );
@@ -163,4 +200,5 @@ const styles = StyleSheet.create({
   // A setting that belongs to the one above: indented, joined to it by a thin accent line.
   nested: { gap: 8, marginTop: 6, marginLeft: 8, paddingLeft: 20, borderLeftWidth: 2, borderLeftColor: colors.accentSoft },
   center: { alignItems: 'center' },
+  subsection: { marginTop: 8 },
 });
