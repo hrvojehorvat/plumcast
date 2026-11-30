@@ -6,9 +6,10 @@ import { useI18n } from '../../ui/i18n';
 import { PlaylistForm } from '../../ui/PlaylistForm';
 import { Row, Screen } from '../../ui/Screen';
 import { Text } from '../../ui/Text';
-import { colors } from '../../ui/tokens';
+import { useColors } from '../../ui/theme';
 
 export default function EditPlaylist() {
+  const colors = useColors();
   const { t } = useI18n();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { ready, list, activeId } = usePlaylists();

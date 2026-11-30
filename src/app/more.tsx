@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { SpatialNavigationView } from 'react-tv-space-navigation';
 import { NAV_ITEMS, PHONE_MORE } from '../core/nav';
 import { Focusable } from '../ui/Focusable';
@@ -7,10 +7,13 @@ import { useI18n } from '../ui/i18n';
 import { Icon } from '../ui/Icon';
 import { Screen } from '../ui/Screen';
 import { Text } from '../ui/Text';
-import { colors, radius } from '../ui/tokens';
+import { radius } from '../ui/tokens';
+import { themed, useColors } from '../ui/theme';
 
 /** Phone "More" tab: the sections that don't fit in the bottom bar. */
 export default function More() {
+  const colors = useColors();
+  const styles = useStyles();
   const { t } = useI18n();
   return (
     <Screen title={t('nav.more')}>
@@ -30,7 +33,7 @@ export default function More() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   list: { gap: 6 },
   row: {
     flexDirection: 'row',
@@ -44,4 +47,4 @@ const styles = StyleSheet.create({
     backgroundColor: colors.glass,
   },
   focused: { borderColor: colors.focusRing, backgroundColor: colors.accentSoft },
-});
+}));

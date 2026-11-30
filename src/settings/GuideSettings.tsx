@@ -1,4 +1,4 @@
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { cancelGuideSync, syncGuide, useGuideStatus } from '../data/guide';
 import { EPG_OFFSET_LIMIT, setPrefs, usePrefs } from '../data/prefs';
 import type { Playlist } from '../data/playlists';
@@ -9,10 +9,12 @@ import { IconButton } from '../ui/IconButton';
 import { Row } from '../ui/Screen';
 import { Segmented } from '../ui/Segmented';
 import { Text } from '../ui/Text';
-import { colors } from '../ui/tokens';
+import { themed, useColors } from '../ui/theme';
 
 /** Settings → TV guide: time correction, clock format, and updating the active playlist's guide. */
 export function GuideSettings({ playlist }: { playlist: Playlist | null }) {
+  const colors = useColors();
+  const styles = useStyles();
   const { t } = useI18n();
   const prefs = usePrefs();
   const offset = prefs.epgOffsetHours;
@@ -54,6 +56,8 @@ export function GuideSettings({ playlist }: { playlist: Playlist | null }) {
 }
 
 function GuideUpdate({ playlist }: { playlist: Playlist }) {
+  const colors = useColors();
+  const styles = useStyles();
   const { t } = useI18n();
   useGuideStatus(playlist); // loads the stored status for the line below
   const line = useGuideStatusLine(playlist);
@@ -78,6 +82,8 @@ function GuideUpdate({ playlist }: { playlist: Playlist }) {
 
 /** Settings → TV guide → Update automatically (src/guide/useGuideAutoUpdate.ts). */
 function GuideAuto() {
+  const colors = useColors();
+  const styles = useStyles();
   const { t } = useI18n();
   const { guideAuto } = usePrefs();
   return (
@@ -96,7 +102,7 @@ function GuideAuto() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   root: { gap: 20, maxWidth: 640 },
   item: { gap: 8 },
   hint: { lineHeight: 18 },
@@ -104,4 +110,4 @@ const styles = StyleSheet.create({
   value: { minWidth: 64, textAlign: 'center' },
   // A setting that belongs to the one above: indented, joined to it by a thin accent line (as in Playback).
   nested: { gap: 8, marginTop: 6, marginLeft: 8, paddingLeft: 20, borderLeftWidth: 2, borderLeftColor: colors.accentSoft },
-});
+}));

@@ -18,15 +18,18 @@ import { Focusable } from '../../ui/Focusable';
 import { useI18n } from '../../ui/i18n';
 import { Icon } from '../../ui/Icon';
 import { Text } from '../../ui/Text';
-import { colors, radius } from '../../ui/tokens';
+import { radius } from '../../ui/tokens';
 import { useQuery } from '../../ui/useQuery';
 import { useWideLayout } from '../../ui/useWideLayout';
+import { themed, useColors } from '../../ui/theme';
 
 const leave = () => (router.canGoBack() ? router.back() : router.navigate('/series'));
 const NO_PROGRESS: ReadonlyMap<string, EpisodeProgress> = new Map();
 
 /** One series: details, seasons, episodes with progress, play / resume, trailer, favourite. */
 export default function SeriesDetails() {
+  const colors = useColors();
+  const styles = useStyles();
   const { t } = useI18n();
   const params = useLocalSearchParams<{ id: string }>();
   const id = typeof params.id === 'string' ? params.id : '';
@@ -68,6 +71,7 @@ export default function SeriesDetails() {
 }
 
 function BackButton({ wide }: { wide: boolean }) {
+  const colors = useColors();
   const { t } = useI18n();
   return wide ? (
     <Button icon="back" label={t('movies.back')} onPress={leave} />
@@ -81,6 +85,8 @@ function BackButton({ wide }: { wide: boolean }) {
 const warn = (what: string) => (error: unknown) => console.warn(`[series] ${what} failed`, error instanceof Error ? error.message : error);
 
 function Details({ playlist, series, wide, topInset }: { playlist: Playlist; series: SeriesItem; wide: boolean; topInset: number }) {
+  const colors = useColors();
+  const styles = useStyles();
   const { t } = useI18n();
   const info = useSeriesInfo(playlist, series);
   const version = useSeriesVersion();
@@ -280,6 +286,8 @@ function seasonName(t: ReturnType<typeof useI18n>['t'], season: Season) {
 
 /** Season tabs. On TV the season switches as the focus moves over it. */
 function SeasonChips({ seasons, selected, onSelect, wide }: { seasons: readonly Season[]; selected: number | null; onSelect: (n: number) => void; wide: boolean }) {
+  const colors = useColors();
+  const styles = useStyles();
   const { t } = useI18n();
   if (seasons.length < 2) {
     const only = seasons[0];
@@ -331,6 +339,7 @@ function SeasonChips({ seasons, selected, onSelect, wide }: { seasons: readonly 
 
 /** Episode row for the remote: OK plays (resuming), ▶ reaches the watched toggle. */
 function WideEpisode({ width, episode, progress, onPlay, onToggleWatched }: { width: number; episode: Episode; progress: EpisodeProgress | undefined; onPlay: (e: Episode) => void; onToggleWatched: (e: Episode) => void }) {
+  const styles = useStyles();
   const { t } = useI18n();
   const watched = progress?.watched ?? false;
   return (
@@ -346,6 +355,8 @@ function WideEpisode({ width, episode, progress, onPlay, onToggleWatched }: { wi
 }
 
 function WatchedMark({ watched, focused }: { watched: boolean; focused: boolean }) {
+  const colors = useColors();
+  const styles = useStyles();
   return (
     <View style={[styles.mark, watched && styles.markOn, focused && styles.markFocused]}>
       <Icon name="check" size={18} color={watched ? '#ffffff' : focused ? colors.text : colors.textFaint} />
@@ -363,6 +374,7 @@ function WatchedToggle({ watched, onPress }: { watched: boolean; onPress: () => 
 }
 
 function Fact({ label, value, lines }: { label: string; value: string; lines?: number }) {
+  const colors = useColors();
   return (
     <Text size={14} color={colors.textMuted} numberOfLines={lines}>
       <Text size={14} weight="semibold" color={colors.textSoft}>
@@ -373,7 +385,7 @@ function Fact({ label, value, lines }: { label: string; value: string; lines?: n
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   flex: { flex: 1, minWidth: 0 },
   root: { flex: 1, backgroundColor: colors.bg },
   shade: { backgroundColor: 'rgba(12,8,18,0.86)' },
@@ -439,4 +451,4 @@ const styles = StyleSheet.create({
     gap: 18,
   },
   phoneEpisode: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-});
+}));

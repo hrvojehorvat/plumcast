@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { SpatialNavigationView } from 'react-tv-space-navigation';
 import { activePlaylist, usePlaylists } from '../data/store';
 import { LanguageSettings, PlaybackSettings, StorageAndAbout } from '../settings/AppSettings';
@@ -10,9 +10,12 @@ import { useI18n } from '../ui/i18n';
 import { Icon } from '../ui/Icon';
 import { Row, Screen } from '../ui/Screen';
 import { Text } from '../ui/Text';
-import { colors, radius } from '../ui/tokens';
+import { radius } from '../ui/tokens';
+import { themed, useColors } from '../ui/theme';
 
 export default function Settings() {
+  const colors = useColors();
+  const styles = useStyles();
   const { t } = useI18n();
   const state = usePlaylists();
   const { list, activeId } = state;
@@ -50,7 +53,7 @@ export default function Settings() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   label: { letterSpacing: 1 },
   section: { marginTop: 16 },
   list: { gap: 6, maxWidth: 640 },
@@ -68,4 +71,4 @@ const styles = StyleSheet.create({
   focused: { borderColor: colors.focusRing, backgroundColor: colors.accentSoft },
   rowText: { flex: 1, gap: 2 },
   badge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: radius.pill, backgroundColor: colors.accentSoft, overflow: 'hidden' },
-});
+}));

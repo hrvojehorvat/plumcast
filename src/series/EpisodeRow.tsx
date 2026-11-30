@@ -1,11 +1,12 @@
 import { memo, useState } from 'react';
-import { Image, StyleSheet, View } from 'react-native';
+import { Image, View } from 'react-native';
 import type { Episode, EpisodeProgress } from '../core/series';
 import { formatClock, lengthParts } from '../core/vod';
 import { useI18n } from '../ui/i18n';
 import { Icon } from '../ui/Icon';
 import { Text } from '../ui/Text';
-import { colors, radius } from '../ui/tokens';
+import { radius } from '../ui/tokens';
+import { themed, useColors } from '../ui/theme';
 
 export const EPISODE_ROW = 104;
 
@@ -28,6 +29,8 @@ export const EpisodeRow = memo(function EpisodeRow({
   focused: boolean;
   compact?: boolean;
 }) {
+  const colors = useColors();
+  const styles = useStyles();
   const { t } = useI18n();
   const [broken, setBroken] = useState(false);
   const fraction = episodeFraction(episode, progress);
@@ -72,7 +75,7 @@ export const EpisodeRow = memo(function EpisodeRow({
   );
 });
 
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   row: {
     flex: 1,
     minWidth: 0,
@@ -92,4 +95,4 @@ const styles = StyleSheet.create({
   fill: { height: 3, backgroundColor: colors.accent },
   text: { flex: 1, minWidth: 0, gap: 3 },
   facts: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-});
+}));

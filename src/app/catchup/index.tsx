@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
-import { FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { FlatList, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DefaultFocus, SpatialNavigationView, SpatialNavigationVirtualizedList, type SpatialNavigationVirtualizedListRef } from 'react-tv-space-navigation';
 import { AiredList, ArchivePane } from '../../catchup/ArchivePane';
@@ -20,15 +20,18 @@ import type { IconName } from '../../ui/Icon';
 import { Screen } from '../../ui/Screen';
 import { SearchField } from '../../ui/SearchField';
 import { Text } from '../../ui/Text';
-import { colors, radius, tv } from '../../ui/tokens';
+import { radius, tv } from '../../ui/tokens';
 import { keyMark, openRight, setBackStep, whenEnteredSideways } from '../../ui/lastKey';
 import { useOpenRight, useSectionEntry } from '../../ui/useOpenRight';
 import { useWideLayout } from '../../ui/useWideLayout';
+import { themed, useColors } from '../../ui/theme';
 
 /** Remembered while the app runs, so coming back opens the same list. */
 let lastCategory: string | null = null;
 
 export default function CatchupScreen() {
+  const colors = useColors();
+  const styles = useStyles();
   const { t } = useI18n();
   const state = usePlaylists();
   const playlist = activePlaylist(state);
@@ -74,6 +77,8 @@ function emptyText(t: ReturnType<typeof useI18n>['t'], categories: CategoryItem[
 // ---------------------------------------------------------------- TV / desktop
 
 function WideCatchup({ playlist }: { playlist: Playlist }) {
+  const colors = useColors();
+  const styles = useStyles();
   const { t } = useI18n();
   const screen = useCatchupScreen(playlist);
   const [picked, setPicked] = useState<Channel | null>(null);
@@ -229,6 +234,8 @@ function categoryIcon(id: string): IconName | null {
 // ---------------------------------------------------------------- phone
 
 function PhoneCatchup({ playlist }: { playlist: Playlist }) {
+  const colors = useColors();
+  const styles = useStyles();
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
   const screen = useCatchupScreen(playlist);
@@ -278,7 +285,7 @@ function PhoneCatchup({ playlist }: { playlist: Playlist }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   flex: { flex: 1, minWidth: 0 },
   title: { letterSpacing: -1 },
   inlineButton: { flexDirection: 'row' },
@@ -300,4 +307,4 @@ const styles = StyleSheet.create({
   phoneSearch: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 12 },
   phoneEmpty: { paddingHorizontal: 20, lineHeight: 20 },
   phoneList: { paddingHorizontal: 20, paddingBottom: 24 },
-});
+}));

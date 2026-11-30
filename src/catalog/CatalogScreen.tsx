@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
-import { FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { FlatList, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   DefaultFocus,
@@ -23,13 +23,14 @@ import { Screen } from '../ui/Screen';
 import { SearchField } from '../ui/SearchField';
 import { Segmented } from '../ui/Segmented';
 import { Text } from '../ui/Text';
-import { colors, radius, tv } from '../ui/tokens';
+import { radius, tv } from '../ui/tokens';
 import { setBackStep, whenEnteredSideways } from '../ui/lastKey';
 import { useLatest } from '../ui/useQuery';
 import { usePendingCategory } from '../ui/pendingOpen';
 import { useOpenRight, useSectionEntry } from '../ui/useOpenRight';
 import { useWideLayout } from '../ui/useWideLayout';
 import { POSTER_TEXT } from './Poster';
+import { themed, useColors } from '../ui/theme';
 
 export type CatalogSort = 'recent' | 'az' | 'rating';
 export type SectionKey = 'movies' | 'series';
@@ -73,6 +74,8 @@ const MIN_POSTER = 110;
 
 /** Movies or series: categories, search and sort, then a poster grid. */
 export function CatalogScreen<T extends { id: string; name: string }>({ section }: { section: CatalogSection<T> }) {
+  const colors = useColors();
+  const styles = useStyles();
   const { t } = useI18n();
   const state = usePlaylists();
   const playlist = activePlaylist(state);
@@ -164,6 +167,8 @@ function gridFor(width: number) {
  * to the category.
  */
 function WideCatalog<T extends { id: string; name: string }>({ section, playlist }: { section: CatalogSection<T>; playlist: Playlist }) {
+  const colors = useColors();
+  const styles = useStyles();
   const texts = useTexts(section.key);
   const screen = useCatalog(section, playlist);
   const memory = memories[section.key];
@@ -290,6 +295,8 @@ const PHONE_COLUMNS = 3;
 const PHONE_GAP = 12;
 
 function PhoneCatalog<T extends { id: string; name: string }>({ section, playlist }: { section: CatalogSection<T>; playlist: Playlist }) {
+  const colors = useColors();
+  const styles = useStyles();
   const texts = useTexts(section.key);
   const insets = useSafeAreaInsets();
   const screen = useCatalog(section, playlist);
@@ -346,7 +353,7 @@ function PhoneCatalog<T extends { id: string; name: string }>({ section, playlis
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   flex: { flex: 1 },
   title: { letterSpacing: -1 },
   inlineButton: { flexDirection: 'row' },
@@ -368,4 +375,4 @@ const styles = StyleSheet.create({
   sortRow: { flexDirection: 'row', gap: 8 },
   sortChip: { height: 32, paddingHorizontal: 12, justifyContent: 'center', borderRadius: radius.pill, backgroundColor: colors.glass },
   phoneList: { paddingHorizontal: 20, paddingBottom: 24, gap: PHONE_GAP },
-});
+}));

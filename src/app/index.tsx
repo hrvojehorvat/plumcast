@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { POSTER_TEXT } from '../catalog/Poster';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { DefaultFocus } from 'react-tv-space-navigation';
 import { ago, formatDate, formatNumber } from '../core/format';
 import { canRefresh } from '../core/playlistForm';
@@ -21,11 +21,14 @@ import { Card, Row, Screen } from '../ui/Screen';
 import { Shelf } from '../ui/Shelf';
 import { SyncProgressBar } from '../ui/SyncProgressBar';
 import { Text } from '../ui/Text';
-import { colors, radius } from '../ui/tokens';
+import { radius } from '../ui/tokens';
 import { useWideLayout } from '../ui/useWideLayout';
 import { AccountBusyPill } from '../live/AccountBusyPill';
+import { themed, useColors } from '../ui/theme';
 
 export default function Home() {
+  const colors = useColors();
+  const styles = useStyles();
   const { t } = useI18n();
   const state = usePlaylists();
   const active = activePlaylist(state);
@@ -75,6 +78,8 @@ export default function Home() {
 
 /** The main sections, rows to pick up from (continue watching, favourite channels, what's new), then the playlist. */
 function ActiveHome({ playlist, others }: { playlist: Playlist; others: Playlist[] }) {
+  const colors = useColors();
+  const styles = useStyles();
   const { t } = useI18n();
   const wide = useWideLayout();
   const rows = useHomeRows(playlist);
@@ -145,6 +150,8 @@ function ActiveHome({ playlist, others }: { playlist: Playlist; others: Playlist
 
 /** The active playlist: account, what it contains, last update, refresh. */
 function PlaylistCard({ playlist }: { playlist: Playlist }) {
+  const colors = useColors();
+  const styles = useStyles();
   const { t, lang } = useI18n();
   const { syncing, syncError } = usePlaylists();
   const busy = syncing?.playlistId === playlist.id;
@@ -211,6 +218,8 @@ function PlaylistCard({ playlist }: { playlist: Playlist }) {
 }
 
 function Stat({ label, value, sub }: { label: string; value: string; sub?: string }) {
+  const colors = useColors();
+  const styles = useStyles();
   return (
     <View style={styles.stat}>
       <Text size={12} color={colors.textMuted}>{label}</Text>
@@ -220,7 +229,7 @@ function Stat({ label, value, sub }: { label: string; value: string; sub?: strin
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   brand: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   intro: { maxWidth: 560, lineHeight: 24 },
   label: { letterSpacing: 1, marginTop: 8 },
@@ -242,4 +251,4 @@ const styles = StyleSheet.create({
   stat: { minWidth: 130, flexGrow: 1, flexBasis: 130, padding: 12, gap: 2, borderRadius: radius.md, backgroundColor: colors.glass },
   error: { flexDirection: 'row', gap: 10, padding: 12, borderRadius: radius.md, backgroundColor: 'rgba(224,49,49,0.12)' },
   errorText: { flex: 1, lineHeight: 20 },
-});
+}));

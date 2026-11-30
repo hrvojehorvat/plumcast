@@ -1,7 +1,6 @@
 import type { StyleProp, TextStyle } from 'react-native';
 import type { Playlist } from '../data/playlists';
 import { Text } from '../ui/Text';
-
 import { useGuideStatusLine } from './useGuideScreen';
 import { useColors } from '../ui/theme';
 

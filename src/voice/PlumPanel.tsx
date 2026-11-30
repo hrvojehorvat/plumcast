@@ -11,10 +11,11 @@ import { usePlayerKeys } from '../player/usePlayerKeys';
 import { useI18n } from '../ui/i18n';
 import { Icon, type IconName } from '../ui/Icon';
 import { Text } from '../ui/Text';
-import { colors, radius } from '../ui/tokens';
+import { radius } from '../ui/tokens';
 import { useTimeFormat } from '../ui/useTimeFormat';
 import { plum } from './plum';
 import { usePlum, type PlumPhase } from './usePlum';
+import { themed, useColors } from '../ui/theme';
 
 /** Found items shown at once at most; the list scrolls with the focus. */
 const MAX_VISIBLE = 5;
@@ -94,6 +95,8 @@ function debugText(phase: PlumPhase): string | null {
  * current screen (like Dialog), so the screen keeps its place.
  */
 export function PlumPanel() {
+  const colors = useColors();
+  const styles = useStyles();
   const { t } = useI18n();
   const { phase, heard, listen, stop, play } = usePlum();
   const line = useTargetLine();
@@ -216,6 +219,8 @@ export function PlumPanel() {
 }
 
 function Status({ phase, heard, t }: { phase: PlumPhase; heard: string; t: T }) {
+  const colors = useColors();
+  const styles = useStyles();
   switch (phase.kind) {
     case 'listening':
       return (
@@ -249,6 +254,8 @@ function Status({ phase, heard, t }: { phase: PlumPhase; heard: string; t: T }) 
 
 /** "Refresh the TV guide": progress while it downloads, then done or the guide's own error. */
 function Refreshing({ phase, t }: { phase: Extract<PlumPhase, { kind: 'refreshing' }>; t: T }) {
+  const colors = useColors();
+  const styles = useStyles();
   const guide = useGuideState();
   const syncing = guide.syncing?.playlistId === phase.playlistId ? guide.syncing : null;
   const problem = guide.problem[phase.playlistId];
@@ -265,7 +272,7 @@ function Refreshing({ phase, t }: { phase: Extract<PlumPhase, { kind: 'refreshin
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   backdrop: {
     position: 'absolute', top: 0, right: 0, bottom: 0, left: 0,
     zIndex: 60,
@@ -318,4 +325,4 @@ const styles = StyleSheet.create({
   primary: { backgroundColor: colors.accent },
   secondary: { backgroundColor: colors.glassStrong },
   focused: { borderColor: colors.focusRing },
-});
+}));
