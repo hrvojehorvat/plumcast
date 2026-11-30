@@ -10,6 +10,8 @@ No account, no tracking.
 
 **Playback** adapts to your connection: movies, episodes and replays load as far ahead as they need (Settings → Playback → Movie buffer: Auto, or a fixed size). Optional playback stats show resolution, download speed, buffer and stalls in a corner of the picture.
 
+**Sleep timer** in the player: 15, 30 or 60 minutes, your own number of minutes, or the end of the programme. A minute before the end Plumcast asks "Still watching?": any button keeps watching for the same time again. When the time is up the player closes and, if you allow it once, the screen turns off too (on a TV box with HDMI-CEC, the TV goes off with it). While that permission is on, switch it off in Settings → Playback before uninstalling.
+
 **Download:** [plumcast.mrvoje.com](https://plumcast.mrvoje.com) or the [latest release](https://github.com/hrvojehorvat/plumcast/releases/latest) (`plumcast.apk`).
 
 Plumcast is a player only: it ships no channels, playlists or content. Use it with a playlist you are entitled to (Xtream Codes login or an M3U link/file).
