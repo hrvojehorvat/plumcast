@@ -20,11 +20,13 @@ import { StayDark } from '../ui/theme';
 import { colors } from '../ui/tokens';
 import { moveAcrossLines, type ButtonRect } from './barNav';
 import { addDigit, type PlayerKey } from './keys';
-import { ActionBar, ErrorCard, moveHighlight, playerStyles as styles, splitHighlight, statsActions, type Action } from './parts';
+import { ActionBar, ErrorCard, moveHighlight, playerStyles as styles, sleepAction, splitHighlight, statsActions, type Action } from './parts';
 import { ReplayPlayer } from './ReplayPlayer';
 import { VodPlayer } from './VodPlayer';
-import { livePlayer, useLiveSession, useVodSession, vodKey, type LiveSession } from './store';
+import { livePlayer, liveSessionSnapshot, useLiveSession, useVodSession, vodKey, vodSessionSnapshot, type LiveSession } from './store';
 import { usePlayerKeys } from './usePlayerKeys';
+import { sleepTimer, sleepUi, useSleepTimer } from './sleep';
+import { SleepHost } from './SleepHost';
 import { useLiveReconnect } from './useLiveReconnect';
 import { Video } from './Video';
 
@@ -35,15 +37,33 @@ const DIGIT_MS = 1500;
 export function LivePlayerHost() {
   const session = useLiveSession();
   const vod = useVodSession();
+  const open = !!(session || vod);
+  // The sleep timer belongs to the player session: it ends once no player is open. Checked a moment later,
+  // because opening a movie closes live TV first (both closed for an instant).
+  useEffect(() => {
+    if (open) return;
+    const id = setTimeout(() => {
+      if (liveSessionSnapshot() || vodSessionSnapshot()) return;
+      sleepTimer.clear();
+      sleepUi.close();
+    }, 0);
+    return () => clearTimeout(id);
+  }, [open]);
   // The players sit over the picture: dark in light mode too (src/ui/theme.ts).
   if (vod)
     return (
       <StayDark>
         <VodPlayer key={vodKey(vod)} session={vod} />
+        <SleepHost />
       </StayDark>
     );
   if (!session) return null;
-  return <StayDark>{session.replay ? <ReplayPlayer session={session} replay={session.replay} /> : <LivePlayer session={session} />}</StayDark>;
+  return (
+    <StayDark>
+      {session.replay ? <ReplayPlayer session={session} replay={session.replay} /> : <LivePlayer session={session} />}
+      <SleepHost />
+    </StayDark>
+  );
 }
 
 interface Playback {
@@ -58,6 +78,7 @@ const freshPlayback = (url: string | null): Playback => ({ url, playing: false, 
 
 function LivePlayer({ session }: { session: LiveSession }) {
   const { t } = useI18n();
+  const sleep = useSleepTimer();
   const { liveStats, liveDelay } = usePrefs();
   const { list: playlistList } = usePlaylists();
   const playlist = playlistList.find((p) => p.id === session.playlistId) ?? null;
@@ -143,6 +164,11 @@ function LivePlayer({ session }: { session: LiveSession }) {
 
   const now = info?.now;
   const next = info?.next;
+  // The sleep timer's "End of programme" follows what's on here (src/player/sleep.ts).
+  useEffect(() => {
+    sleepUi.setGuide(now ? { nowEnd: now.end, next: next ? { title: next.title, end: next.end } : null } : null);
+  }, [now, next]);
+  useEffect(() => () => sleepUi.setGuide(null), []);
   // What's on now on a channel that records can be watched from its start.
   const restartable = replayDays(channel) > 0 && now ? now : null;
   const openArchive = () => {
@@ -159,6 +185,7 @@ function LivePlayer({ session }: { session: LiveSession }) {
     ...(replayDays(channel) > 0 ? [{ key: 'archive', icon: 'archive' as const, label: t('player.catchup'), run: openArchive }] : []),
     { key: 'down', icon: 'up' as const, label: t('player.channelDown'), run: () => livePlayer.step(-1) },
     { key: 'up', icon: 'down' as const, label: t('player.channelUp'), run: () => livePlayer.step(1) },
+    sleepAction(sleep, t),
     // Live stats come with the live delay: no delay (or no HLS link), no stats button.
     ...(reserve ? statsActions(liveStats, t, 'liveStats') : []),
     { key: 'close', icon: 'close' as const, label: t('player.close'), run: livePlayer.close },

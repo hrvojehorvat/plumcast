@@ -17,9 +17,10 @@ import { colors } from '../ui/tokens';
 import { useLatest, useQuery } from '../ui/useQuery';
 import type { ButtonRect } from './barNav';
 import type { PlayerKey } from './keys';
-import { ActionBar, ErrorCard, moveHighlight, moveVertical, playerStyles as styles, splitHighlight, statsActions, type Action } from './parts';
+import { ActionBar, ErrorCard, moveHighlight, moveVertical, playerStyles as styles, sleepAction, splitHighlight, statsActions, type Action } from './parts';
 import { moviePlayer, type VodItem, type VodSession } from './store';
 import { usePlayerKeys } from './usePlayerKeys';
+import { useSleepTimer } from './sleep';
 import { averageBitrate } from '../core/netSpeed';
 import { createStallWatch } from '../core/stallWatch';
 import { useBufferLevel } from './useBufferLevel';
@@ -64,6 +65,7 @@ async function playNext(session: VodSession) {
  */
 export function VodPlayer({ session }: { session: VodSession }) {
   const { t } = useI18n();
+  const sleep = useSleepTimer();
   const { playbackStats } = usePrefs();
   const { list } = usePlaylists();
   const playlist = list.find((p) => p.id === session.playlistId) ?? null;
@@ -221,6 +223,7 @@ export function VodPlayer({ session }: { session: VodSession }) {
     { key: 'fwd', icon: 'forward', label: t('player.forward10'), run: () => jump(positionMs + TEN_MIN) },
     { key: 'start', icon: 'catchup', label: t('player.restart'), run: () => jump(0) },
     ...(next ? [{ key: 'nextEp', icon: 'next' as const, label: t('series.nextEpisode'), run: () => void playNext(session) }] : []),
+    sleepAction(sleep, t),
     ...statsActions(playbackStats, t),
     close,
   ];

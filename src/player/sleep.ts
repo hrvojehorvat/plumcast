@@ -21,6 +21,46 @@ export function useSleepTimer(): SleepTimer | null {
   return useSyncExternalStore(subscribe, () => timer, () => timer);
 }
 
+/** What's on in the live player, for "End of programme" (null in movies and replays, or without a guide). */
+export interface SleepGuide {
+  nowEnd: number;
+  next: { title: string; end: number } | null;
+}
+
+/** Which sleep dialog is open over the player. */
+export type SleepMenu = 'none' | 'picker' | 'custom';
+
+interface SleepUi {
+  menu: SleepMenu;
+  guide: SleepGuide | null;
+}
+
+let ui: SleepUi = { menu: 'none', guide: null };
+const uiListeners = new Set<() => void>();
+const setUi = (patch: Partial<SleepUi>) => {
+  ui = { ...ui, ...patch };
+  uiListeners.forEach((l) => l());
+};
+const subscribeUi = (l: () => void) => {
+  uiListeners.add(l);
+  return () => uiListeners.delete(l);
+};
+
+export function useSleepUi(): SleepUi {
+  return useSyncExternalStore(subscribeUi, () => ui, () => ui);
+}
+
+export const sleepUi = {
+  get: () => ui,
+  open: (menu: Exclude<SleepMenu, 'none'> = 'picker') => setUi({ menu }),
+  close: () => setUi({ menu: 'none' }),
+  /** The live player reports what's on; others report null. Unchanged values don't notify. */
+  setGuide(guide: SleepGuide | null) {
+    const same = guide === ui.guide || (guide && ui.guide && guide.nowEnd === ui.guide.nowEnd && guide.next?.end === ui.guide.next?.end && guide.next?.title === ui.guide.next?.title);
+    if (!same) setUi({ guide });
+  },
+};
+
 export const sleepTimer = {
   get: () => timer,
   /** Starts (or replaces) the timer; false when it can't start ("end of programme" without a guide). */

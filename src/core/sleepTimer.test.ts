@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanCustom, extendTimer, formatCountdown, parseMinutes, sleepPhase, startTimer, WARNING_MS, type SleepTimer } from './sleepTimer';
+import { cleanCustom, extendTimer, formatCountdown, parseMinutes, sleepPhase, startTimer, stepMinutes, typeDigit, WARNING_MS, type SleepTimer } from './sleepTimer';
 
 const MIN = 60_000;
 const NOW = 1_700_000_000_000;
@@ -58,5 +58,25 @@ describe('sleep timer', () => {
     expect(formatCountdown(-5)).toBe('0:00');
     expect(formatCountdown(12 * MIN + 5_000)).toBe('12:05');
     expect(formatCountdown(60 * MIN)).toBe('1:00:00');
+  });
+
+  it('steps custom minutes by 5 on the grid, by 1 below 5, within 1–600', () => {
+    expect(stepMinutes(45, 'up')).toBe(50);
+    expect(stepMinutes(47, 'up')).toBe(50);
+    expect(stepMinutes(47, 'down')).toBe(45);
+    expect(stepMinutes(5, 'down')).toBe(4);
+    expect(stepMinutes(3, 'up')).toBe(4);
+    expect(stepMinutes(4, 'up')).toBe(5);
+    expect(stepMinutes(1, 'down')).toBe(1);
+    expect(stepMinutes(600, 'up')).toBe(600);
+  });
+
+  it('types custom minutes digit by digit: first replaces, then appends, max 3 digits, within 1–600', () => {
+    expect(typeDigit(45, true, '9')).toBe(9);
+    expect(typeDigit(9, false, '0')).toBe(90);
+    expect(typeDigit(90, false, '5')).toBe(600);
+    expect(typeDigit(12, false, '0')).toBe(120);
+    expect(typeDigit(120, false, '5')).toBe(205);
+    expect(typeDigit(45, true, '0')).toBe(1);
   });
 });

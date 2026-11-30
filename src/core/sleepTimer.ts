@@ -75,3 +75,22 @@ export function formatCountdown(ms: number): string {
   const s = String(total % 60).padStart(2, '0');
   return h ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`;
 }
+
+/**
+ * Custom minutes with the remote's ▲▼ (Fire TV remotes have no digits): steps of 5 on the 5-minute grid,
+ * single minutes below 5, within 1–600.
+ */
+export function stepMinutes(value: number, direction: 'up' | 'down'): number {
+  const next = direction === 'up' ? (value < 5 ? value + 1 : Math.floor(value / 5) * 5 + 5) : value <= 5 ? value - 1 : Math.ceil(value / 5) * 5 - 5;
+  return Math.max(CUSTOM_MIN, Math.min(CUSTOM_MAX, next));
+}
+
+/**
+ * A digit typed for custom minutes (remote 0–9 or keyboard). The first digit replaces the shown value
+ * (`fresh`), later ones append, up to 3 digits; the result stays in 1–600 (0 alone shows as 1).
+ */
+export function typeDigit(value: number, fresh: boolean, digit: string): number {
+  const text = fresh ? digit : `${value}${digit}`;
+  const n = Number(text.slice(-3));
+  return Math.max(CUSTOM_MIN, Math.min(CUSTOM_MAX, n));
+}
