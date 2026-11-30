@@ -2,7 +2,7 @@
   "expo": {
     "name": "Plumcast",
     "slug": "plumcast",
-    "version": "1.7.1",
+    "version": "1.7.2",
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
