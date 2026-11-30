@@ -1,10 +1,11 @@
 import type { Ref } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
 import type { SpatialNavigationNodeRef } from 'react-tv-space-navigation';
 import { Focusable } from './Focusable';
 import { Icon, type IconName } from './Icon';
 import { Text } from './Text';
-import { colors, radius } from './tokens';
+import { radius } from './tokens';
+import { themed, useColors } from './theme';
 
 type Props = {
   label: string;
@@ -23,6 +24,8 @@ type Props = {
 
 /** Focusable pill button (remote, mouse and touch). */
 export function Button({ label, onPress, variant = 'secondary', icon, disabled, busy, focusRef, compact, onFocus, onBlur }: Props) {
+  const colors = useColors();
+  const styles = useStyles();
   const inactive = disabled || busy;
   const fg = variant === 'primary' ? '#ffffff' : variant === 'danger' ? '#ff8787' : colors.text;
   return (
@@ -39,7 +42,7 @@ export function Button({ label, onPress, variant = 'secondary', icon, disabled, 
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   compact: { height: 36, paddingHorizontal: 14, gap: 6 },
   base: {
     height: 46,
@@ -57,4 +60,4 @@ const styles = StyleSheet.create({
   danger: { backgroundColor: 'rgba(224,49,49,0.15)' },
   focused: { borderColor: colors.focusRing },
   inactive: { opacity: 0.5 },
-});
+}));

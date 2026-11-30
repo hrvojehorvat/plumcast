@@ -17,7 +17,8 @@ import { Segmented } from './Segmented';
 import { SyncProgressBar } from './SyncProgressBar';
 import { Text } from './Text';
 import { TextField } from './TextField';
-import { colors, radius } from './tokens';
+import { radius } from './tokens';
+import { useColors } from './theme';
 
 const KINDS: readonly PlaylistKind[] = ['xtream', 'm3u-url', 'm3u-file'];
 
@@ -30,6 +31,7 @@ function initialValues(edited: Playlist | null): PlaylistFormValues {
 
 /** Add or edit a playlist. Saving downloads the catalog first and shows progress. */
 export function PlaylistForm({ edited }: { edited: Playlist | null }) {
+  const colors = useColors();
   const { t } = useI18n();
   const { syncing } = usePlaylists();
   const [values, setValues] = useState(() => initialValues(edited));

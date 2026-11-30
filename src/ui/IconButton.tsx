@@ -1,9 +1,10 @@
 import type { Ref } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import type { SpatialNavigationNodeRef } from 'react-tv-space-navigation';
 import { Focusable } from './Focusable';
 import { Icon, type IconName } from './Icon';
-import { colors, radius } from './tokens';
+import { radius } from './tokens';
+import { themed, useColors } from './theme';
 
 /** Round icon-only button (remote, mouse and touch). */
 export function IconButton({
@@ -22,6 +23,8 @@ export function IconButton({
   /** Lets the screen move the remote focus here. */
   focusRef?: Ref<SpatialNavigationNodeRef>;
 }) {
+  const colors = useColors();
+  const styles = useStyles();
   return (
     <Focusable accessibilityLabel={label} onSelect={disabled ? undefined : onPress} focusRef={focusRef}>
       {({ isFocused }) => (
@@ -33,7 +36,7 @@ export function IconButton({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   button: {
     width: 40,
     height: 40,
@@ -47,4 +50,4 @@ const styles = StyleSheet.create({
   active: { backgroundColor: colors.accentSoft },
   focused: { borderColor: colors.focusRing },
   disabled: { opacity: 0.35 },
-});
+}));

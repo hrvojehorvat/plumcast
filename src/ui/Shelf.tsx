@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { DefaultFocus, SpatialNavigationScrollView, SpatialNavigationView } from 'react-tv-space-navigation';
 import { Focusable } from './Focusable';
 import { Text } from './Text';
-import { colors } from './tokens';
+import { useColors } from './theme';
 
 /**
  * A titled horizontal row of cards (Home, Search). ◀▶ moves along it and the row scrolls with
@@ -33,6 +33,7 @@ export function Shelf<T>({
   /** Small text after the title (e.g. a count). */
   note?: string;
 }) {
+  const colors = useColors();
   return (
     <View style={styles.shelf}>
       <View style={styles.head}>

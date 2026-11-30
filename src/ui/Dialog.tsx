@@ -4,7 +4,8 @@ import { useLockSpatialNavigation } from 'react-tv-space-navigation';
 import { usePlayerKeys } from '../player/usePlayerKeys';
 import { Icon, type IconName } from './Icon';
 import { Text } from './Text';
-import { colors, radius } from './tokens';
+import { radius } from './tokens';
+import { themed, useColors } from './theme';
 
 /** Touch phones show no focus ring; TV and desktop (remote / keyboard) do. */
 const REMOTE = Platform.OS === 'web' || Platform.isTV;
@@ -22,6 +23,8 @@ export interface DialogAction {
  * Drawn inside the screen (not as a route), so the screen behind keeps its state and focus.
  */
 export function Dialog({ children, actions, onClose }: { children: ReactNode; actions: DialogAction[]; onClose: () => void }) {
+  const colors = useColors();
+  const styles = useStyles();
   const { lock, unlock } = useLockSpatialNavigation();
   const [index, setIndex] = useState(() => Math.max(0, actions.findIndex((a) => a.primary)));
 
@@ -66,7 +69,7 @@ export function Dialog({ children, actions, onClose }: { children: ReactNode; ac
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   backdrop: {
     position: 'absolute', top: 0, right: 0, bottom: 0, left: 0,
     zIndex: 50,
@@ -99,4 +102,4 @@ const styles = StyleSheet.create({
   primary: { backgroundColor: colors.accent },
   secondary: { backgroundColor: colors.glassStrong },
   focused: { borderColor: colors.focusRing },
-});
+}));

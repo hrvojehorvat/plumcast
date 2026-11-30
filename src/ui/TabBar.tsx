@@ -8,12 +8,13 @@ import { Focusable } from './Focusable';
 import { useI18n } from './i18n';
 import { Icon } from './Icon';
 import { Text } from './Text';
-import { colors } from './tokens';
+import { useColors } from './theme';
 
 const TAB_LABEL: Partial<Record<NavKey, MessageKey>> = { live: 'tab.live', guide: 'tab.guide' };
 
 /** Phone bottom tabs: Home, Live, Guide, Movies, More. */
 export function TabBar() {
+  const colors = useColors();
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
   const current = navKeyForPath(usePathname());

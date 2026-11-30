@@ -5,7 +5,8 @@ type ScrollViewRef = React.ComponentRef<typeof ScrollView>;
 import { useLockSpatialNavigation } from 'react-tv-space-navigation';
 import { usePlayerKeys } from '../player/usePlayerKeys';
 import { Text } from './Text';
-import { colors, radius } from './tokens';
+import { radius } from './tokens';
+import { themed, useColors } from './theme';
 
 const ITEM = 48;
 const REMOTE = Platform.OS === 'web' || Platform.isTV;
@@ -18,6 +19,8 @@ export interface PickerOption {
 
 /** A list to choose one option from (▲▼ move, OK picks, Back closes). Locks the screen's remote focus while open. */
 export function PickerDialog({ title, options, value, onPick, onClose }: { title: string; options: PickerOption[]; value: string | null; onPick: (id: string) => void; onClose: () => void }) {
+  const colors = useColors();
+  const styles = useStyles();
   const { lock, unlock } = useLockSpatialNavigation();
   const [index, setIndex] = useState(() => Math.max(0, options.findIndex((o) => o.id === value)));
   const scroll = useRef<ScrollViewRef>(null);
@@ -63,7 +66,7 @@ export function PickerDialog({ title, options, value, onPick, onClose }: { title
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   backdrop: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, zIndex: 50, alignItems: 'center', justifyContent: 'center', padding: 24, backgroundColor: 'rgba(6,4,10,0.72)' },
   card: { width: '100%', maxWidth: 460, maxHeight: '86%', padding: 20, gap: 12, borderRadius: radius.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.bgRaised },
   title: { letterSpacing: -0.5 },
@@ -71,4 +74,4 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   item: { height: ITEM - 4, marginBottom: 4, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: radius.md, borderWidth: 2, borderColor: 'transparent' },
   focused: { borderColor: colors.focusRing, backgroundColor: colors.accentSoft },
-});
+}));

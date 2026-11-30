@@ -1,14 +1,17 @@
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import type { MessageKey } from '../core/i18n';
 import type { NavKey } from '../core/nav';
 import { useI18n } from './i18n';
 import { Icon } from './Icon';
 import { Screen } from './Screen';
 import { Text } from './Text';
-import { colors, radius } from './tokens';
+import { radius } from './tokens';
+import { themed, useColors } from './theme';
 
 /** Temporary screen body until the section's phase is built. */
 export function Placeholder({ section }: { section: Exclude<NavKey, 'home'> }) {
+  const colors = useColors();
+  const styles = useStyles();
   const { t } = useI18n();
   return (
     <Screen title={t(`nav.${section}`)}>
@@ -23,7 +26,7 @@ export function Placeholder({ section }: { section: Exclude<NavKey, 'home'> }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   card: {
     maxWidth: 560,
     padding: 24,
@@ -35,4 +38,4 @@ const styles = StyleSheet.create({
   },
   text: { lineHeight: 22 },
   badge: { letterSpacing: 1 },
-});
+}));

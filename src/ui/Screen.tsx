@@ -1,16 +1,18 @@
 import type { ReactNode } from 'react';
-import { StyleSheet, View, type ViewStyle } from 'react-native';
+import { View, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SpatialNavigationScrollView, SpatialNavigationView } from 'react-tv-space-navigation';
 import { Text } from './Text';
-import { colors, tv } from './tokens';
+import { tv } from './tokens';
 import { useWideLayout } from './useWideLayout';
+import { themed } from './theme';
 
 /**
  * Page frame with the big tight headline from the mockups. The body is a vertical focus
  * column (D-pad down moves through it) inside a scroll view that follows the focus.
  */
 export function Screen({ title, aside, children }: { title: string; aside?: ReactNode; children?: ReactNode }) {
+  const styles = useStyles();
   const wide = useWideLayout();
   const insets = useSafeAreaInsets();
   return (
@@ -36,6 +38,7 @@ export function Screen({ title, aside, children }: { title: string; aside?: Reac
 
 /** A horizontal focus row (buttons side by side). */
 export function Row({ children, style }: { children: ReactNode; style?: ViewStyle }) {
+  const styles = useStyles();
   return (
     <SpatialNavigationView direction="horizontal" style={{ ...styles.row, ...style }}>
       {children}
@@ -45,10 +48,11 @@ export function Row({ children, style }: { children: ReactNode; style?: ViewStyl
 
 /** Glass card. */
 export function Card({ children, style }: { children: ReactNode; style?: ViewStyle }) {
+  const styles = useStyles();
   return <View style={[styles.card, style]}>{children}</View>;
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   root: { flex: 1, backgroundColor: colors.bg },
   wide: { paddingHorizontal: tv.padX + 8, paddingTop: tv.padTop, paddingBottom: 32 },
   narrow: { paddingHorizontal: 20, paddingBottom: 24 },
@@ -65,4 +69,4 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     backgroundColor: colors.glass,
   },
-});
+}));
