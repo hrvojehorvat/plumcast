@@ -46,7 +46,7 @@ export function SleepHost() {
       {menu === 'picker' ? <SleepPicker timer={timer} guide={guide} now={now} /> : null}
       {menu === 'custom' ? <CustomMinutes /> : null}
       {menu === 'permission' ? <AskPermission /> : null}
-      {warning ? <StillWatching timer={timer} guide={guide} now={now} /> : null}
+      {warning ? <StillWatching timer={timer} now={now} /> : null}
     </View>
   );
 }
@@ -202,17 +202,16 @@ function AskPermission() {
   );
 }
 
-/** The last minute: any key (Back too) or a tap keeps watching for the same period again, and does nothing else. */
-function StillWatching({ timer, guide, now }: { timer: SleepTimer; guide: SleepGuide | null; now: number }) {
+/**
+ * The last minute: any key (Back too) or a tap turns the sleep timer off and playback just goes on; it does
+ * nothing else. (Extending instead trapped short timers: a 1-minute timer is always in its last minute.)
+ */
+function StillWatching({ timer, now }: { timer: SleepTimer; now: number }) {
   const { t } = useI18n();
-  const next = timer.choice.kind === 'programme' ? guide?.next ?? null : null;
-  const keep = () => sleepTimer.extend(next?.end ?? null);
+  const keep = () => sleepTimer.clear();
   usePlayerKeys(keep);
 
-  const minutes = timer.choice.kind === 'minutes' ? timer.choice.minutes : 30;
-  const hint = next
-    ? t(TOUCH ? 'sleep.keepProgrammeTouch' : 'sleep.keepProgramme', { title: next.title })
-    : t(TOUCH ? 'sleep.keepMinutesTouch' : 'sleep.keepMinutes', { n: minutes });
+  const hint = t(TOUCH ? 'sleep.keepWatchingTouch' : 'sleep.keepWatching');
 
   return (
     <Pressable style={[playerStyles.center, styles.dim]} onPress={keep} focusable={false} accessibilityRole="button" accessibilityLabel={hint}>

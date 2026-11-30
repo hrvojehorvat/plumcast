@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cleanCustom, extendTimer, formatCountdown, parseMinutes, sleepPhase, startTimer, stepMinutes, typeDigit, WARNING_MS, type SleepTimer } from './sleepTimer';
+import { cleanCustom, formatCountdown, parseMinutes, sleepPhase, startTimer, stepMinutes, typeDigit, WARNING_MS, type SleepTimer } from './sleepTimer';
 
 const MIN = 60_000;
 const NOW = 1_700_000_000_000;
@@ -26,20 +26,6 @@ describe('sleep timer', () => {
     expect(startTimer({ kind: 'programme' }, NOW, NOW + 20 * MIN)?.endsAt).toBe(NOW + 20 * MIN);
     expect(startTimer({ kind: 'programme' }, NOW, null)).toBeNull();
     expect(startTimer({ kind: 'programme' }, NOW, NOW)).toBeNull();
-  });
-
-  it('extends by the same period from the moment of the key press, never forever', () => {
-    const timer = startTimer({ kind: 'minutes', minutes: 45 }, NOW) as SleepTimer;
-    const pressedAt = timer.endsAt - 30_000;
-    expect(extendTimer(timer, pressedAt).endsAt).toBe(pressedAt + 45 * MIN);
-  });
-
-  it('extends "end of programme" to the next programme end, or 30 min without a guide', () => {
-    const timer = startTimer({ kind: 'programme' }, NOW, NOW + 10 * MIN) as SleepTimer;
-    const pressedAt = NOW + 9.5 * MIN;
-    expect(extendTimer(timer, pressedAt, NOW + 70 * MIN).endsAt).toBe(NOW + 70 * MIN);
-    expect(extendTimer(timer, pressedAt, null).endsAt).toBe(pressedAt + 30 * MIN);
-    expect(extendTimer(timer, pressedAt, NOW).endsAt).toBe(pressedAt + 30 * MIN);
   });
 
   it('warns in the last minute and ends at the deadline', () => {

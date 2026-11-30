@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { Linking, View } from 'react-native';
-import { DOWNLOAD_URL, useUpdateState } from '../data/updates';
+import { View } from 'react-native';
+import { openDownload, useUpdateState } from '../data/updates';
 import { Focusable } from '../ui/Focusable';
 import { useI18n } from '../ui/i18n';
 import { Icon } from '../ui/Icon';
@@ -21,7 +21,7 @@ export function UpdatePill() {
   const [noBrowser, setNoBrowser] = useState(false);
   if (update.status !== 'available' || !update.latest) return null;
   const open = () => {
-    Linking.openURL(DOWNLOAD_URL).catch(() => setNoBrowser(true));
+    void openDownload().then((ok) => setNoBrowser(!ok));
   };
   return (
     <View style={styles.pill}>
