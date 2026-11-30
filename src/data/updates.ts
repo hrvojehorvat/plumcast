@@ -1,6 +1,6 @@
 import Constants from 'expo-constants';
 import { useEffect, useSyncExternalStore } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Linking } from 'react-native';
 import { getJson } from '../core/http';
 import { isNewer, latestReleaseVersion, shouldCheck, UPDATE_CHECK_EVERY_MS } from '../core/version';
 import { getSetting, setSetting } from './db';
@@ -15,6 +15,12 @@ import { getPrefs, prefsLoaded, subscribePrefs } from './prefs';
 export const LATEST_RELEASE_URL = 'https://api.github.com/repos/hrvojehorvat/plumcast/releases/latest';
 /** Where the newest APK is (redirects to the latest GitHub release). */
 export const DOWNLOAD_URL = 'https://mrvoje.com/plumcast.apk';
+
+/**
+ * Opens the APK link (Home pill, Settings → About). False when nothing can open a link (many Android TVs):
+ * then the caller says where to type it instead.
+ */
+export const openDownload = (): Promise<boolean> => Linking.openURL(DOWNLOAD_URL).then(() => true, () => false);
 
 const CHECKED_AT = 'update.checkedAt';
 const LATEST = 'update.latest';
