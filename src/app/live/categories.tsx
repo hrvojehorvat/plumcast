@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import type { SpatialNavigationNodeRef } from 'react-tv-space-navigation';
 import { listLiveCategories, resetCategoryPrefs, saveCategoryOrder, setCategoryHidden, type LiveCategory } from '../../data/live';
 import { activePlaylist, usePlaylists } from '../../data/store';
@@ -9,7 +9,8 @@ import { useI18n } from '../../ui/i18n';
 import { IconButton } from '../../ui/IconButton';
 import { Row, Screen } from '../../ui/Screen';
 import { Text } from '../../ui/Text';
-import { colors, radius } from '../../ui/tokens';
+import { radius } from '../../ui/tokens';
+import { themed, useColors } from '../../ui/theme';
 
 /**
  * Hide Live TV categories and change their order (per playlist). The list on screen is what
@@ -17,6 +18,8 @@ import { colors, radius } from '../../ui/tokens';
  * jumped to the top), and saves run one after another so a later move is never overtaken.
  */
 export default function LiveCategoriesScreen() {
+  const colors = useColors();
+  const styles = useStyles();
   const { t } = useI18n();
   const playlist = activePlaylist(usePlaylists());
   const [items, setItems] = useState<LiveCategory[] | null>(null);
@@ -105,7 +108,7 @@ export default function LiveCategoriesScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   intro: { maxWidth: 640, lineHeight: 22 },
   item: {
     maxWidth: 640,
@@ -118,4 +121,4 @@ const styles = StyleSheet.create({
   },
   hiddenItem: { backgroundColor: 'transparent', borderWidth: 1, borderColor: colors.border },
   name: { flex: 1, gap: 2 },
-});
+}));

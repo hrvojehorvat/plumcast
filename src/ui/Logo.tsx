@@ -1,10 +1,11 @@
 import { View } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { Text } from './Text';
-import { colors } from './tokens';
+import { useColors } from './theme';
 
 /** The app icon: a plum with a leaf and a play mark, on the dark tile. */
 export function LogoMark({ size = 38 }: { size?: number }) {
+  const colors = useColors();
   return (
     <Svg width={size} height={size} viewBox="0 0 40 40" accessibilityLabel="Plumcast">
       <Defs>
@@ -23,6 +24,7 @@ export function LogoMark({ size = 38 }: { size?: number }) {
 }
 
 export function Wordmark({ size = 22 }: { size?: number }) {
+  const colors = useColors();
   return (
     <View style={{ flexDirection: 'row' }}>
       <Text weight="bold" size={size} style={{ letterSpacing: -0.5 }}>Plum</Text>

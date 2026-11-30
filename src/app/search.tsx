@@ -23,10 +23,11 @@ import { Row, Screen } from '../ui/Screen';
 import { SearchField } from '../ui/SearchField';
 import { Shelf } from '../ui/Shelf';
 import { Text } from '../ui/Text';
-import { colors } from '../ui/tokens';
 import { useWideLayout } from '../ui/useWideLayout';
+import { useColors } from '../ui/theme';
 
 export default function Search() {
+  const colors = useColors();
   const { t } = useI18n();
   const state = usePlaylists();
   const playlist = activePlaylist(state);
@@ -49,6 +50,7 @@ let lastQuery = '';
 
 /** One search across channels, movies, series and the TV guide, one row per type. */
 function FullSearch({ playlist }: { playlist: Playlist }) {
+  const colors = useColors();
   const { t } = useI18n();
   const wide = useWideLayout();
   const [query, setQueryState] = useState(lastQuery);

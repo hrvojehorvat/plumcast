@@ -7,7 +7,7 @@ import { useFonts } from '@expo-google-fonts/inter/useFonts';
 import { router, Slot, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
-import { BackHandler, StyleSheet, View } from 'react-native';
+import { BackHandler, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { SpatialNavigationRoot, SpatialNavigationView } from 'react-tv-space-navigation';
 import { backAction } from '../core/nav';
@@ -21,21 +21,23 @@ import { stepBack } from '../ui/lastKey';
 import { configureRemote } from '../ui/remote';
 import { Sidebar } from '../ui/Sidebar';
 import { TabBar } from '../ui/TabBar';
-import { colors } from '../ui/tokens';
 import { useLatest } from '../ui/useQuery';
 import { useWideLayout } from '../ui/useWideLayout';
 import { PlumHost, PlumPhoneButton } from '../voice/PlumHost';
+import { themed, useIsLight } from '../ui/theme';
 
 configureRemote();
 void playlists.init();
 
 export default function RootLayout() {
+  const light = useIsLight();
+  const styles = useStyles();
   const [fontsLoaded] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold });
 
   return (
     <SafeAreaProvider>
       <I18nProvider>
-        <StatusBar style="light" />
+        <StatusBar style={light ? 'dark' : 'light'} />
         <View style={styles.root}>{fontsLoaded ? <Shell /> : null}</View>
       </I18nProvider>
     </SafeAreaProvider>
@@ -44,6 +46,7 @@ export default function RootLayout() {
 
 /** Sidebar + page on TV and wide windows; page + bottom tabs on phones. */
 function Shell() {
+  const styles = useStyles();
   const wide = useWideLayout();
   useSectionBack(wide);
   useGuideAutoUpdate();
@@ -86,7 +89,7 @@ function useSectionBack(wide: boolean) {
   }, [latest]);
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   root: { flex: 1, backgroundColor: colors.bg },
   page: { flex: 1 },
-});
+}));

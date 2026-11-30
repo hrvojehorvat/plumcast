@@ -1,9 +1,10 @@
 import { useRef, useState, type ComponentRef } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, TextInput, View } from 'react-native';
 import { useLockSpatialNavigation } from 'react-tv-space-navigation';
 import { Focusable } from './Focusable';
 import { Icon } from './Icon';
-import { colors, font, radius } from './tokens';
+import { font, radius } from './tokens';
+import { themed, useColors } from './theme';
 
 /** Compact search box. OK starts typing; arrow keys stay in the text while typing. */
 export function SearchField({
@@ -23,6 +24,8 @@ export function SearchField({
   /** The keyboard's search / done key. */
   onSubmit?: () => void;
 }) {
+  const colors = useColors();
+  const styles = useStyles();
   const ref = useRef<ComponentRef<typeof TextInput>>(null);
   const [editing, setEditing] = useState(false);
   const { lock, unlock } = useLockSpatialNavigation();
@@ -67,7 +70,7 @@ export function SearchField({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   box: {
     height: 38,
     paddingHorizontal: 10,
@@ -81,4 +84,4 @@ const styles = StyleSheet.create({
   },
   focused: { borderColor: colors.focusRing },
   input: { flex: 1, minWidth: 0, height: 34, color: colors.text, fontFamily: font.regular, fontSize: 13, outlineStyle: 'none' } as object,
-});
+}));

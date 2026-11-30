@@ -1,4 +1,4 @@
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { cancelGuideSync, syncGuide, useGuideStatus } from '../data/guide';
 import { EPG_OFFSET_LIMIT, setPrefs, usePrefs } from '../data/prefs';
 import type { Playlist } from '../data/playlists';
@@ -9,10 +9,12 @@ import { IconButton } from '../ui/IconButton';
 import { Row } from '../ui/Screen';
 import { Segmented } from '../ui/Segmented';
 import { Text } from '../ui/Text';
-import { colors } from '../ui/tokens';
+import { themed, useColors } from '../ui/theme';
 
 /** Settings → TV guide: time correction, clock format, and updating the active playlist's guide. */
 export function GuideSettings({ playlist }: { playlist: Playlist | null }) {
+  const colors = useColors();
+  const styles = useStyles();
   const { t } = useI18n();
   const prefs = usePrefs();
   const offset = prefs.epgOffsetHours;
@@ -42,32 +44,27 @@ export function GuideSettings({ playlist }: { playlist: Playlist | null }) {
         />
       </View>
 
-      <View style={styles.item}>
-        <Text weight="semibold" size={16}>{t('settings.guideAuto')}</Text>
-        <Text size={13} color={colors.textMuted} style={styles.hint}>{t('settings.guideAutoHint')}</Text>
-        <Segmented<'off' | 'on'>
-          options={[
-            { value: 'off', label: t('settings.statsOff') },
-            { value: 'on', label: t('settings.statsOn') },
-          ]}
-          value={prefs.guideAuto ? 'on' : 'off'}
-          onChange={(v) => void setPrefs({ guideAuto: v === 'on' })}
-        />
-      </View>
-
-      {playlist ? <GuideUpdate playlist={playlist} /> : null}
+      {playlist ? (
+        <GuideUpdate playlist={playlist} />
+      ) : (
+        <View style={styles.item}>
+          <GuideAuto />
+        </View>
+      )}
     </View>
   );
 }
 
 function GuideUpdate({ playlist }: { playlist: Playlist }) {
+  const colors = useColors();
+  const styles = useStyles();
   const { t } = useI18n();
   useGuideStatus(playlist); // loads the stored status for the line below
   const line = useGuideStatusLine(playlist);
   return (
     <View style={styles.item}>
       <Text weight="semibold" size={16} numberOfLines={1}>{playlist.name}</Text>
-      {line.text ? <Text size={13} color={line.problem ? '#ffc9c9' : colors.textMuted} style={styles.hint}>{line.text}</Text> : null}
+      {line.text ? <Text size={13} color={line.problem ? colors.dangerSoft : colors.textMuted} style={styles.hint}>{line.text}</Text> : null}
       <Row>
         {line.busy ? (
           <Button icon="stop" label={t('sync.stop')} onPress={cancelGuideSync} />
@@ -75,14 +72,42 @@ function GuideUpdate({ playlist }: { playlist: Playlist }) {
           <Button icon="refresh" label={t('guide.update')} onPress={() => void syncGuide(playlist)} />
         )}
       </Row>
+      {/* Updating by itself belongs to updating the guide: nested under it, like stats under their buffer. */}
+      <View style={styles.nested}>
+        <GuideAuto />
+      </View>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
+/** Settings → TV guide → Update automatically (src/guide/useGuideAutoUpdate.ts). */
+function GuideAuto() {
+  const colors = useColors();
+  const styles = useStyles();
+  const { t } = useI18n();
+  const { guideAuto } = usePrefs();
+  return (
+    <>
+      <Text weight="semibold" size={15}>{t('settings.guideAuto')}</Text>
+      <Text size={13} color={colors.textMuted} style={styles.hint}>{t('settings.guideAutoHint')}</Text>
+      <Segmented<'off' | 'on'>
+        options={[
+          { value: 'off', label: t('settings.statsOff') },
+          { value: 'on', label: t('settings.statsOn') },
+        ]}
+        value={guideAuto ? 'on' : 'off'}
+        onChange={(v) => void setPrefs({ guideAuto: v === 'on' })}
+      />
+    </>
+  );
+}
+
+const useStyles = themed((colors) => ({
   root: { gap: 20, maxWidth: 640 },
   item: { gap: 8 },
   hint: { lineHeight: 18 },
   stepper: { alignItems: 'center' },
   value: { minWidth: 64, textAlign: 'center' },
-});
+  // A setting that belongs to the one above: indented, joined to it by a thin accent line (as in Playback).
+  nested: { gap: 8, marginTop: 6, marginLeft: 8, paddingLeft: 20, borderLeftWidth: 2, borderLeftColor: colors.accentSoft },
+}));

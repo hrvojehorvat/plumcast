@@ -1,6 +1,6 @@
 import { router, usePathname } from 'expo-router';
 import { Fragment, useCallback, useEffect, useRef } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { DefaultFocus, SpatialNavigationView, type SpatialNavigationNodeRef } from 'react-tv-space-navigation';
 import { NAV_ITEMS, navKeyForPath } from '../core/nav';
 import { Focusable } from './Focusable';
@@ -8,10 +8,11 @@ import { useI18n } from './i18n';
 import { Icon } from './Icon';
 import { keyMark, openRight, sectionEntry, setBackStep, setMenuFocus } from './lastKey';
 import { LogoMark } from './Logo';
-import { colors, radius } from './tokens';
+import { radius } from './tokens';
 import { useLatest } from './useQuery';
 import { plum } from '../voice/plum';
 import { usePlumAvailable } from '../voice/PlumHost';
+import { themed, useColors } from './theme';
 
 /**
  * TV / desktop navigation rail. Moving the remote focus only moves the focus; OK opens the section and
@@ -19,6 +20,8 @@ import { usePlumAvailable } from '../voice/PlumHost';
  * on the item the rail remembers from before.
  */
 export function Sidebar() {
+  const colors = useColors();
+  const styles = useStyles();
   const { t } = useI18n();
   const active = navKeyForPath(usePathname());
   const entry = useRailEntry(active);
@@ -146,14 +149,14 @@ function useRailEntry(active: string | null) {
   };
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   rail: {
     width: 64,
     paddingVertical: 14,
     alignItems: 'center',
     borderRightWidth: 1,
     borderRightColor: colors.border,
-    backgroundColor: 'rgba(255,255,255,0.025)',
+    backgroundColor: colors.rail,
   },
   logo: { marginBottom: 12 },
   items: { gap: 4, alignItems: 'center' },
@@ -170,4 +173,4 @@ const styles = StyleSheet.create({
   focused: { borderColor: colors.focusRing, backgroundColor: colors.accentSoft },
   /** The open section, when the focus is elsewhere: a small bar on the left, no box (that would look like a second focus). */
   current: { position: 'absolute', left: -11, top: 12, bottom: 12, width: 3, borderRadius: 2, backgroundColor: colors.accentLight },
-});
+}));

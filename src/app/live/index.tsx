@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { FlatList, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DefaultFocus, SpatialNavigationView, SpatialNavigationVirtualizedList, type SpatialNavigationVirtualizedListRef } from 'react-tv-space-navigation';
 import { FAVORITES, RECENT, type Channel } from '../../data/live';
@@ -19,16 +19,19 @@ import { Icon } from '../../ui/Icon';
 import { Screen } from '../../ui/Screen';
 import { SearchField } from '../../ui/SearchField';
 import { Text } from '../../ui/Text';
-import { colors, radius, tv } from '../../ui/tokens';
+import { radius, tv } from '../../ui/tokens';
 import { setBackStep, whenEnteredSideways } from '../../ui/lastKey';
 import { usePendingCategory } from '../../ui/pendingOpen';
 import { useOpenRight, useSectionEntry } from '../../ui/useOpenRight';
 import { useWideLayout } from '../../ui/useWideLayout';
+import { themed, useColors } from '../../ui/theme';
 
 /** Remembered while the app runs, so coming back to Live TV opens the same list. */
 let lastCategory: string | null = null;
 
 export default function LiveScreen() {
+  const colors = useColors();
+  const styles = useStyles();
   // Opening Live TV: a fresh look at whether another device uses the account (src/live/accountBusy.ts).
   useEffect(() => void checkAccountBusy(), []);
   const { t } = useI18n();
@@ -86,6 +89,8 @@ function emptyText(t: ReturnType<typeof useI18n>['t'], selected: string | null, 
  * ▶ from a channel goes into the preview: its picture and the programmes around now.
  */
 function WideLive({ playlist }: { playlist: Playlist }) {
+  const colors = useColors();
+  const styles = useStyles();
   const { t } = useI18n();
   const live = useLiveScreen(playlist);
   const session = useLiveSession();
@@ -230,6 +235,8 @@ function categoryIcon(id: string) {
 // ---------------------------------------------------------------- phone
 
 function PhoneLive({ playlist }: { playlist: Playlist }) {
+  const colors = useColors();
+  const styles = useStyles();
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
   const live = useLiveScreen(playlist);
@@ -276,7 +283,7 @@ function PhoneLive({ playlist }: { playlist: Playlist }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   flex: { flex: 1 },
   title: { letterSpacing: -1 },
   inlineButton: { flexDirection: 'row' },
@@ -297,4 +304,4 @@ const styles = StyleSheet.create({
   phoneSearch: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 12 },
   phoneEmpty: { paddingHorizontal: 20, lineHeight: 20 },
   phoneList: { paddingHorizontal: 20, paddingBottom: 24 },
-});
+}));

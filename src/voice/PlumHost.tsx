@@ -1,14 +1,14 @@
 import { useEffect, useMemo } from 'react';
-import { Platform, Pressable, StyleSheet } from 'react-native';
+import { Platform, Pressable } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLiveSession, useVodSession } from '../player/store';
 import { useI18n } from '../ui/i18n';
 import { Icon } from '../ui/Icon';
 import { setLongSelect } from '../ui/remote';
-import { colors } from '../ui/tokens';
 import { plum, PLUM_DEV_SAY, usePlumOpen } from './plum';
 import { PlumPanel } from './PlumPanel';
 import { speechAvailable } from './useSpeech';
+import { themed } from '../ui/theme';
 
 /** Height of the phone tab bar the mic button sits above (src/ui/TabBar.tsx). */
 const TAB_BAR = 64;
@@ -55,6 +55,7 @@ export function usePlumAvailable(): boolean {
 
 /** Phones: a round mic button above the bottom tabs (they're full). Hidden while something plays. */
 export function PlumPhoneButton() {
+  const styles = useStyles();
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
   const available = usePlumAvailable();
@@ -76,7 +77,7 @@ export function PlumPhoneButton() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   fab: {
     position: 'absolute',
     right: 16,
@@ -89,4 +90,4 @@ const styles = StyleSheet.create({
     zIndex: 40,
     elevation: 6,
   },
-});
+}));

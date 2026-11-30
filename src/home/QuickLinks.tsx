@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { DefaultFocus, SpatialNavigationView } from 'react-tv-space-navigation';
 import { formatNumber } from '../core/format';
 import type { Playlist } from '../data/playlists';
@@ -7,8 +7,9 @@ import { Focusable } from '../ui/Focusable';
 import { useI18n } from '../ui/i18n';
 import { Icon } from '../ui/Icon';
 import { Text } from '../ui/Text';
-import { colors, radius } from '../ui/tokens';
+import { radius } from '../ui/tokens';
 import { useWideLayout } from '../ui/useWideLayout';
+import { themed, useColors } from '../ui/theme';
 
 const LINKS = [
   { key: 'live', href: '/live' },
@@ -19,6 +20,8 @@ const LINKS = [
 
 /** Big tiles at the top of Home for the main sections. The remote focus starts on the first. */
 export function QuickLinks({ playlist }: { playlist: Playlist }) {
+  const colors = useColors();
+  const styles = useStyles();
   const { t, lang } = useI18n();
   const wide = useWideLayout();
   const counts = playlist.counts;
@@ -48,7 +51,7 @@ export function QuickLinks({ playlist }: { playlist: Playlist }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   row: { flexDirection: 'row', gap: 14 },
   rowWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 14 },
   cellWide: { flex: 1, minWidth: 0 },
@@ -69,4 +72,4 @@ const styles = StyleSheet.create({
   iconSmall: { width: 38, height: 38 },
   iconFocused: { backgroundColor: colors.accentLight },
   text: { flex: 1, minWidth: 0, gap: 2 },
-});
+}));

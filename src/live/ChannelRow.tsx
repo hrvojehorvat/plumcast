@@ -1,18 +1,21 @@
 import { CurrentMark } from '../ui/CurrentMark';
 import { memo } from 'react';
-import { Image, StyleSheet, View } from 'react-native';
+import { Image, View } from 'react-native';
 import type { Channel } from '../data/live';
 import { useNowNext } from '../data/epg';
 import type { Playlist } from '../data/playlists';
 import { Icon } from '../ui/Icon';
 import { Text } from '../ui/Text';
-import { colors, radius } from '../ui/tokens';
+import { radius } from '../ui/tokens';
+import { themed, useColors } from '../ui/theme';
 
 export const ROW_HEIGHT = 50;
 export const ROW_GAP = 6;
 
 /** Channel logo on a soft tile; the first letter when there is no logo. */
 export function ChannelLogo({ channel, width = 44, height = 30 }: { channel: Channel; width?: number; height?: number }) {
+  const colors = useColors();
+  const styles = useStyles();
   return (
     <View style={[styles.logoBox, { width, height }]}>
       {channel.logo ? (
@@ -37,6 +40,8 @@ export const ChannelRow = memo(function ChannelRow({
   /** Playing in the preview. */
   active?: boolean;
 }) {
+  const colors = useColors();
+  const styles = useStyles();
   const info = useNowNext(playlist, channel.id);
   return (
     <View style={[styles.row, focused && styles.focused]}>
@@ -62,7 +67,7 @@ export const ChannelRow = memo(function ChannelRow({
   );
 });
 
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   row: {
     width: '100%',
     height: ROW_HEIGHT,
@@ -77,10 +82,10 @@ const styles = StyleSheet.create({
   },
   focused: { borderColor: colors.focusRing, backgroundColor: colors.accentSoft },
   num: { width: 26, textAlign: 'right' },
-  logoBox: { alignItems: 'center', justifyContent: 'center', borderRadius: 8, backgroundColor: 'rgba(255,255,255,0.06)' },
+  logoBox: { alignItems: 'center', justifyContent: 'center', borderRadius: 8, backgroundColor: colors.logoBox },
   texts: { flex: 1, minWidth: 0, gap: 2 },
   nowLine: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   nowTitle: { flexShrink: 1 },
   track: { width: 40, height: 3, borderRadius: 2, backgroundColor: colors.glassStrong, overflow: 'hidden' },
   fill: { height: 3, backgroundColor: colors.accent },
-});
+}));

@@ -15,14 +15,16 @@ import { Button } from '../../ui/Button';
 import { useI18n } from '../../ui/i18n';
 import { Icon } from '../../ui/Icon';
 import { Text } from '../../ui/Text';
-import { colors } from '../../ui/tokens';
 import { useQuery } from '../../ui/useQuery';
 import { useWideLayout } from '../../ui/useWideLayout';
+import { themed, useColors } from '../../ui/theme';
 
 const leave = () => (router.canGoBack() ? router.back() : router.navigate('/movies'));
 
 /** One movie: details, play / resume, trailer, favourite and watched. */
 export default function MovieDetails() {
+  const colors = useColors();
+  const styles = useStyles();
   const { t } = useI18n();
   const params = useLocalSearchParams<{ id: string }>();
   const id = typeof params.id === 'string' ? params.id : '';
@@ -60,6 +62,7 @@ export default function MovieDetails() {
 }
 
 function BackButton({ wide }: { wide: boolean }) {
+  const colors = useColors();
   const { t } = useI18n();
   return wide ? (
     <Button icon="back" label={t('movies.back')} onPress={leave} />
@@ -71,6 +74,8 @@ function BackButton({ wide }: { wide: boolean }) {
 }
 
 function Details({ playlist, movie, wide, topInset }: { playlist: Playlist; movie: MovieItem; wide: boolean; topInset: number }) {
+  const colors = useColors();
+  const styles = useStyles();
   const { t } = useI18n();
   const info = useMovieInfo(playlist, movie.id);
   const [trailerFailed, setTrailerFailed] = useState(false);
@@ -192,6 +197,7 @@ function Details({ playlist, movie, wide, topInset }: { playlist: Playlist; movi
 }
 
 function Fact({ label, value, lines }: { label: string; value: string; lines?: number }) {
+  const colors = useColors();
   return (
     <Text size={14} color={colors.textMuted} numberOfLines={lines}>
       <Text size={14} weight="semibold" color={colors.textSoft}>{label}: </Text>
@@ -200,7 +206,7 @@ function Fact({ label, value, lines }: { label: string; value: string; lines?: n
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   flex: { flex: 1, minWidth: 0 },
   root: { flex: 1, backgroundColor: colors.bg },
   shade: { backgroundColor: 'rgba(12,8,18,0.82)' },
@@ -218,4 +224,4 @@ const styles = StyleSheet.create({
   buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   text: { gap: 12, maxWidth: 900 },
   plot: { lineHeight: 26 },
-});
+}));

@@ -27,10 +27,12 @@ export interface Prefs {
   guideAuto: boolean;
   /** Settings → About: ask GitHub now and then whether a newer Plumcast exists (src/data/updates.ts); never installs. */
   updateCheck: boolean;
+  /** Settings → Appearance: Dark (default), Light, or Same as device (src/ui/theme.ts). */
+  appearance: 'dark' | 'light' | 'device';
 }
 
 export const EPG_OFFSET_LIMIT = 12;
-const DEFAULTS: Prefs = { epgOffsetHours: 0, clock24: true, lang: null, streamFormat: 'ts', liveDelay: DEFAULT_LIVE_DELAY, playbackStats: false, liveStats: false, movieBuffer: DEFAULT_BUFFER_CHOICE, guideAuto: true, updateCheck: true };
+const DEFAULTS: Prefs = { epgOffsetHours: 0, clock24: true, lang: null, streamFormat: 'ts', liveDelay: DEFAULT_LIVE_DELAY, playbackStats: false, liveStats: false, movieBuffer: DEFAULT_BUFFER_CHOICE, guideAuto: true, updateCheck: true, appearance: 'dark' };
 const KEY = 'prefs';
 
 let prefs: Prefs = DEFAULTS;
@@ -96,5 +98,6 @@ function sanitize(p: Prefs): Prefs {
     movieBuffer: isBufferChoice(p.movieBuffer) ? p.movieBuffer : DEFAULT_BUFFER_CHOICE,
     guideAuto: p.guideAuto !== false,
     updateCheck: p.updateCheck !== false,
+    appearance: p.appearance === 'light' || p.appearance === 'device' ? p.appearance : 'dark',
   };
 }

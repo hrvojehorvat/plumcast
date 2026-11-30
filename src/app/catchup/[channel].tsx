@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect } from 'react';
-import { BackHandler, Pressable, StyleSheet, View } from 'react-native';
+import { BackHandler, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SpatialNavigationView } from 'react-tv-space-navigation';
 import { ArchivePane } from '../../catchup/ArchivePane';
@@ -12,14 +12,16 @@ import { Button } from '../../ui/Button';
 import { useI18n } from '../../ui/i18n';
 import { Icon } from '../../ui/Icon';
 import { Text } from '../../ui/Text';
-import { colors } from '../../ui/tokens';
 import { useQuery } from '../../ui/useQuery';
 import { useWideLayout } from '../../ui/useWideLayout';
+import { themed, useColors } from '../../ui/theme';
 
 const leave = () => (router.canGoBack() ? router.back() : router.navigate('/catchup'));
 
 /** One channel's replays (opened from the Catch-up list, Live TV or the player). */
 export default function ChannelCatchup() {
+  const colors = useColors();
+  const styles = useStyles();
   const { t } = useI18n();
   const params = useLocalSearchParams<{ channel: string }>();
   const id = typeof params.channel === 'string' ? params.channel : '';
@@ -67,11 +69,11 @@ export default function ChannelCatchup() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   flex: { flex: 1, minWidth: 0 },
   root: { flex: 1, gap: 16, backgroundColor: colors.bg },
   wide: { paddingHorizontal: 32, paddingTop: 32, paddingBottom: 24, maxWidth: 1000 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   phonePad: { paddingHorizontal: 20 },
   title: { letterSpacing: -0.5 },
-});
+}));

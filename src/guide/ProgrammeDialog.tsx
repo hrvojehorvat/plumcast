@@ -1,4 +1,4 @@
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { canReplay, canRestart } from '../core/catchup';
 import type { Programme } from '../core/epg';
 import { formatDay } from '../core/format';
@@ -7,8 +7,9 @@ import type { Channel } from '../data/live';
 import { Dialog } from '../ui/Dialog';
 import { useI18n } from '../ui/i18n';
 import { Text } from '../ui/Text';
-import { colors, radius } from '../ui/tokens';
+import { radius } from '../ui/tokens';
 import { useTimeFormat } from '../ui/useTimeFormat';
+import { themed, useColors } from '../ui/theme';
 
 /** Details of one programme: watch live, or replay it / start it over on channels with catch-up. */
 export function ProgrammeDialog({
@@ -24,6 +25,8 @@ export function ProgrammeDialog({
   onReplay: () => void;
   onClose: () => void;
 }) {
+  const colors = useColors();
+  const styles = useStyles();
   const { t, lang } = useI18n();
   const time = useTimeFormat();
   const now = useNow(15_000);
@@ -72,11 +75,11 @@ export function ProgrammeDialog({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   title: { letterSpacing: -0.5, lineHeight: 30 },
   meta: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
   badge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: radius.sm, backgroundColor: colors.live },
   track: { height: 4, borderRadius: 2, backgroundColor: colors.glassStrong, overflow: 'hidden' },
   fill: { height: 4, backgroundColor: colors.accent },
   description: { lineHeight: 22 },
-});
+}));

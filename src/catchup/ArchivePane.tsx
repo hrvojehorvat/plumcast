@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { FlatList, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { FlatList, Pressable, ScrollView, View } from 'react-native';
 import { SpatialNavigationNode, SpatialNavigationScrollView, SpatialNavigationVirtualizedList, type SpatialNavigationNodeRef } from 'react-tv-space-navigation';
 import { replayDays } from '../core/catchup';
 import type { Programme } from '../core/epg';
@@ -15,9 +15,10 @@ import { Focusable } from '../ui/Focusable';
 import { useI18n } from '../ui/i18n';
 import { Icon } from '../ui/Icon';
 import { Text } from '../ui/Text';
-import { colors, radius } from '../ui/tokens';
+import { radius } from '../ui/tokens';
 import { useTimeFormat } from '../ui/useTimeFormat';
 import { dayLabel, useArchiveDays } from './useCatchup';
+import { themed, useColors } from '../ui/theme';
 
 const ITEM = 52;
 
@@ -39,6 +40,8 @@ export function ArchivePane({
   /** The remote moved somewhere into the pane. */
   onFocusIn?: () => void;
 }) {
+  const colors = useColors();
+  const styles = useStyles();
   const { t, lang } = useI18n();
   const now = useNow(60_000);
   const programmes = useArchive(playlist, channel);
@@ -122,6 +125,8 @@ function WideArchive({
   autoFocus: boolean;
   onEnter: () => void;
 }) {
+  const colors = useColors();
+  const styles = useStyles();
   const [width, setWidth] = useState(0);
   const first = useRef<SpatialNavigationNodeRef>(null);
   const dayChip = useRef<SpatialNavigationNodeRef>(null);
@@ -227,6 +232,8 @@ function WideArchive({
 }
 
 function ProgrammeRow({ programme, focused }: { programme: Programme; focused: boolean }) {
+  const colors = useColors();
+  const styles = useStyles();
   const { t } = useI18n();
   const time = useTimeFormat();
   const minutes = Math.round((programme.end - programme.start) / 60_000);
@@ -251,6 +258,8 @@ function ProgrammeRow({ programme, focused }: { programme: Programme; focused: b
 
 /** Programmes that just ended on catch-up channels, newest first, across channels. */
 export function AiredList({ playlist, items, wide, onFocusIn }: { playlist: Playlist; items: AiredItem[] | undefined; wide: boolean; onFocusIn?: () => void }) {
+  const colors = useColors();
+  const styles = useStyles();
   const { t } = useI18n();
   const [width, setWidth] = useState(0);
   const play = (item: AiredItem) => livePlayer.openReplay(playlist.id, [item.channel], item.channel, item.programme);
@@ -294,6 +303,8 @@ export function AiredList({ playlist, items, wide, onFocusIn }: { playlist: Play
 }
 
 function AiredRow({ item, focused }: { item: AiredItem; focused: boolean }) {
+  const colors = useColors();
+  const styles = useStyles();
   const { t, lang } = useI18n();
   const time = useTimeFormat();
   const now = useNow(60_000);
@@ -314,7 +325,7 @@ function AiredRow({ item, focused }: { item: AiredItem; focused: boolean }) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   flex: { flex: 1, minWidth: 0 },
   wide: { flex: 1, gap: 8 },
   chipsRow: { flexGrow: 0, flexShrink: 0, height: 38 },
@@ -351,4 +362,4 @@ const styles = StyleSheet.create({
   phoneChips: { gap: 8, paddingHorizontal: 20 },
   phoneEmpty: { paddingHorizontal: 20, paddingTop: 16, lineHeight: 20 },
   phoneList: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 24, gap: 0 },
-});
+}));

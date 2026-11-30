@@ -1,12 +1,13 @@
 import { memo } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { useNowNext } from '../data/epg';
 import type { Channel } from '../data/live';
 import type { Playlist } from '../data/playlists';
 import { Icon } from '../ui/Icon';
 import { Text } from '../ui/Text';
-import { colors, radius } from '../ui/tokens';
+import { radius } from '../ui/tokens';
 import { ChannelLogo } from './ChannelRow';
+import { themed, useColors } from '../ui/theme';
 
 /** Text under the tile: name and what is on now. */
 const TILE_TEXT = 46;
@@ -14,6 +15,8 @@ export const tileHeight = (width: number) => Math.round((width * 9) / 16) + TILE
 
 /** A channel card for rows (Home, Search): big logo, name, what is on now with a progress bar. */
 export const ChannelTile = memo(function ChannelTile({ channel, playlist, width, focused }: { channel: Channel; playlist: Playlist; width: number; focused: boolean }) {
+  const colors = useColors();
+  const styles = useStyles();
   const info = useNowNext(playlist, channel.id);
   const height = Math.round((width * 9) / 16);
   return (
@@ -39,7 +42,7 @@ export const ChannelTile = memo(function ChannelTile({ channel, playlist, width,
   );
 });
 
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   frame: {
     alignItems: 'center',
     justifyContent: 'center',
@@ -54,4 +57,4 @@ const styles = StyleSheet.create({
   track: { position: 'absolute', left: 8, right: 8, bottom: 6, height: 3, borderRadius: 2, backgroundColor: colors.glassStrong, overflow: 'hidden' },
   fill: { height: 3, backgroundColor: colors.accent },
   name: { marginTop: 6 },
-});
+}));

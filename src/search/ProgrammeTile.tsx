@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { canReplay } from '../core/catchup';
 import { formatDay } from '../core/format';
 import { useNow } from '../data/epg';
@@ -8,13 +8,16 @@ import { ChannelLogo } from '../live/ChannelRow';
 import { useI18n } from '../ui/i18n';
 import { Icon } from '../ui/Icon';
 import { Text } from '../ui/Text';
-import { colors, radius } from '../ui/tokens';
+import { radius } from '../ui/tokens';
 import { useTimeFormat } from '../ui/useTimeFormat';
+import { themed, useColors } from '../ui/theme';
 
 export const PROGRAMME_TILE = 132;
 
 /** A found programme: when (or "On now" / replay), title, channel. */
 export const ProgrammeTile = memo(function ProgrammeTile({ item, width, focused }: { item: AiredItem; width: number; focused: boolean }) {
+  const colors = useColors();
+  const styles = useStyles();
   const { t, lang } = useI18n();
   const time = useTimeFormat();
   const now = useNow(30_000);
@@ -43,7 +46,7 @@ export const ProgrammeTile = memo(function ProgrammeTile({ item, width, focused 
   );
 });
 
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   tile: {
     height: PROGRAMME_TILE,
     padding: 12,
@@ -58,4 +61,4 @@ const styles = StyleSheet.create({
   badge: { paddingHorizontal: 6, paddingVertical: 2, borderRadius: radius.sm, backgroundColor: colors.accent },
   channel: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   shrink: { flexShrink: 1 },
-});
+}));

@@ -7,10 +7,11 @@ import { Button } from '../ui/Button';
 import { useI18n } from '../ui/i18n';
 import { Screen } from '../ui/Screen';
 import { Text } from '../ui/Text';
-import { colors } from '../ui/tokens';
 import { useWideLayout } from '../ui/useWideLayout';
+import { useColors } from '../ui/theme';
 
 export default function Guide() {
+  const colors = useColors();
   const { t } = useI18n();
   const state = usePlaylists();
   const playlist = activePlaylist(state);

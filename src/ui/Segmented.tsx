@@ -1,8 +1,9 @@
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { SpatialNavigationView } from 'react-tv-space-navigation';
 import { Focusable } from './Focusable';
 import { Text } from './Text';
-import { colors, radius } from './tokens';
+import { radius } from './tokens';
+import { themed, useColors } from './theme';
 
 type Props<T extends string> = {
   options: readonly { value: T; label: string }[];
@@ -18,6 +19,8 @@ type Props<T extends string> = {
 
 /** A row of exclusive choices (Xtream / M3U link / M3U file). */
 export function Segmented<T extends string>({ options, value, onChange, compact, onFocus, onBlur, disabled }: Props<T>) {
+  const colors = useColors();
+  const styles = useStyles();
   if (disabled) {
     return (
       <View style={[compact ? { ...styles.row, ...styles.rowCompact } : styles.row, styles.disabled]} accessibilityState={{ disabled: true }}>
@@ -49,7 +52,7 @@ export function Segmented<T extends string>({ options, value, onChange, compact,
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, padding: 4, alignSelf: 'flex-start', borderRadius: radius.pill, backgroundColor: colors.glass },
   item: { height: 38, paddingHorizontal: 16, justifyContent: 'center', borderRadius: radius.pill, borderWidth: 2, borderColor: 'transparent' },
   rowCompact: { gap: 2, padding: 3 },
@@ -57,4 +60,4 @@ const styles = StyleSheet.create({
   selected: { backgroundColor: colors.accentSoft },
   focused: { borderColor: colors.focusRing },
   disabled: { opacity: 0.4 },
-});
+}));

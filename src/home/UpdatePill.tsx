@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { Linking, StyleSheet, View } from 'react-native';
+import { Linking, View } from 'react-native';
 import { DOWNLOAD_URL, useUpdateState } from '../data/updates';
 import { Focusable } from '../ui/Focusable';
 import { useI18n } from '../ui/i18n';
 import { Icon } from '../ui/Icon';
 import { Text } from '../ui/Text';
-import { colors, radius } from '../ui/tokens';
+import { themed, useColors } from '../ui/theme';
+import { radius } from '../ui/tokens';
 
 /**
  * Home's top-right note when a newer Plumcast is out (Settings → About → Check for updates). Download opens
@@ -14,6 +15,8 @@ import { colors, radius } from '../ui/tokens';
  */
 export function UpdatePill() {
   const { t } = useI18n();
+  const colors = useColors();
+  const styles = useStyles();
   const update = useUpdateState();
   const [noBrowser, setNoBrowser] = useState(false);
   if (update.status !== 'available' || !update.latest) return null;
@@ -39,7 +42,7 @@ export function UpdatePill() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   pill: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -54,4 +57,4 @@ const styles = StyleSheet.create({
   },
   button: { paddingHorizontal: 12, paddingVertical: 5, borderRadius: radius.pill, backgroundColor: colors.accent, borderWidth: 2, borderColor: 'transparent' },
   focused: { borderColor: colors.focusRing },
-});
+}));

@@ -1,8 +1,9 @@
 import { memo, useState } from 'react';
-import { Image, StyleSheet, View } from 'react-native';
+import { Image, View } from 'react-native';
 import { Icon } from '../ui/Icon';
 import { Text } from '../ui/Text';
-import { colors, radius } from '../ui/tokens';
+import { radius } from '../ui/tokens';
+import { themed, useColors } from '../ui/theme';
 
 /** Text under the poster: two lines of title, one of year / rating. */
 export const POSTER_TEXT = 46;
@@ -26,6 +27,8 @@ export interface PosterProps {
 
 /** Poster card for movies and series: 2:3 image (or the first letter), title, a small line, resume bar, marks. */
 export const Poster = memo(function Poster({ title, subtitle, highlight, image, favorite, watched, fraction = 0, width, focused, titleless }: PosterProps) {
+  const colors = useColors();
+  const styles = useStyles();
   const [broken, setBroken] = useState(false);
   const height = Math.round(width * 1.5);
   return (
@@ -71,7 +74,7 @@ export const Poster = memo(function Poster({ title, subtitle, highlight, image, 
 export const yearAndRating = (year: number | null, rating: number | null) =>
   [year, rating ? `★ ${rating.toFixed(1)}` : null].filter(Boolean).join('  ·  ');
 
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   frame: { borderRadius: radius.md, overflow: 'hidden', backgroundColor: colors.glassStrong, borderWidth: 3, borderColor: 'transparent' },
   focused: { borderColor: colors.focusRing },
   image: { width: '100%', height: '100%' },
@@ -82,4 +85,4 @@ const styles = StyleSheet.create({
   track: { position: 'absolute', left: 6, right: 6, bottom: 6, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.25)', overflow: 'hidden' },
   fill: { height: 4, backgroundColor: colors.accent },
   text: { height: POSTER_TEXT, paddingTop: 4, paddingHorizontal: 2, gap: 1 },
-});
+}));

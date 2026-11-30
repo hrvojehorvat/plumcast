@@ -1,6 +1,6 @@
 import Constants from 'expo-constants';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { BUFFER_CHOICES, type BufferChoice } from '../core/buffer';
 import type { Lang } from '../core/i18n';
 import { LIVE_DELAYS, liveDelayMs, prefsForDelay, prefsForFormat, type LiveDelay } from '../core/liveDelay';
@@ -15,17 +15,41 @@ import { useI18n } from '../ui/i18n';
 import { Row } from '../ui/Screen';
 import { Segmented } from '../ui/Segmented';
 import { Text } from '../ui/Text';
-import { colors } from '../ui/tokens';
+import { themed, useColors } from '../ui/theme';
 
 /** Language names in their own language, so anyone can find theirs. */
 const LANG_NAMES: Record<Lang, string> = { en: 'English', de: 'Deutsch', hr: 'Hrvatski' };
 
 function Label({ children }: { children: string }) {
+  const colors = useColors();
+  const styles = useStyles();
   return <Text weight="semibold" size={13} color={colors.textMuted} style={styles.label}>{children.toUpperCase()}</Text>;
+}
+
+/** Settings → Appearance: Dark (default), Light, or Same as device (src/ui/theme.ts). */
+export function AppearanceSettings() {
+  const { t } = useI18n();
+  const styles = useStyles();
+  const { appearance } = usePrefs();
+  return (
+    <View style={styles.section}>
+      <Label>{t('settings.appearance')}</Label>
+      <Segmented<'dark' | 'light' | 'device'>
+        options={[
+          { value: 'dark', label: t('settings.appearanceDark') },
+          { value: 'light', label: t('settings.appearanceLight') },
+          { value: 'device', label: t('settings.langDevice') },
+        ]}
+        value={appearance}
+        onChange={(v) => void setPrefs({ appearance: v })}
+      />
+    </View>
+  );
 }
 
 /** Settings → Language. */
 export function LanguageSettings() {
+  const styles = useStyles();
   const { t } = useI18n();
   const { lang } = usePrefs();
   return (
@@ -42,6 +66,8 @@ export function LanguageSettings() {
 
 /** Settings → Playback: how Xtream live channels are requested. */
 export function PlaybackSettings() {
+  const colors = useColors();
+  const styles = useStyles();
   const { t } = useI18n();
   const { streamFormat, liveDelay, liveStats, playbackStats, movieBuffer } = usePrefs();
   // The delay needs HLS; an Xtream account that offers only MPEG-TS plays live without it.
@@ -123,6 +149,8 @@ export function PlaybackSettings() {
 
 /** Settings → About → Check for updates (src/data/updates.ts): a switch, what the last check found, Check now. */
 function UpdateSettings() {
+  const colors = useColors();
+  const styles = useStyles();
   const { t } = useI18n();
   const { updateCheck } = usePrefs();
   const update = useUpdateState();
@@ -158,6 +186,8 @@ function UpdateSettings() {
 
 /** Settings → Storage and About. */
 export function StorageAndAbout() {
+  const colors = useColors();
+  const styles = useStyles();
   const { t } = useI18n();
   const [state, setState] = useState<'idle' | 'busy' | 'done'>('idle');
   const clear = async () => {
@@ -192,7 +222,7 @@ export function StorageAndAbout() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   section: { gap: 10, maxWidth: 640, marginTop: 16 },
   label: { letterSpacing: 1 },
   item: { gap: 8 },
@@ -201,4 +231,4 @@ const styles = StyleSheet.create({
   nested: { gap: 8, marginTop: 6, marginLeft: 8, paddingLeft: 20, borderLeftWidth: 2, borderLeftColor: colors.accentSoft },
   center: { alignItems: 'center' },
   subsection: { marginTop: 8 },
-});
+}));

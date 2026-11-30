@@ -1,9 +1,10 @@
 import { useRef, useState, type ComponentRef } from 'react';
-import { StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
+import { TextInput, View, type TextInputProps } from 'react-native';
 import { useLockSpatialNavigation } from 'react-tv-space-navigation';
 import { Focusable } from './Focusable';
 import { Text } from './Text';
-import { colors, font, radius } from './tokens';
+import { font, radius } from './tokens';
+import { themed, useColors } from './theme';
 
 type Props = Pick<TextInputProps, 'value' | 'onChangeText' | 'placeholder' | 'secureTextEntry' | 'keyboardType' | 'autoComplete'> & {
   label: string;
@@ -16,6 +17,8 @@ type Props = Pick<TextInputProps, 'value' | 'onChangeText' | 'placeholder' | 'se
  * typing, spatial navigation is locked so arrow keys move the cursor instead of the focus.
  */
 export function TextField({ label, hint, error, ...input }: Props) {
+  const colors = useColors();
+  const styles = useStyles();
   const ref = useRef<ComponentRef<typeof TextInput>>(null);
   const [editing, setEditing] = useState(false);
   const { lock, unlock } = useLockSpatialNavigation();
@@ -48,7 +51,7 @@ export function TextField({ label, hint, error, ...input }: Props) {
         )}
       </Focusable>
       {error ? (
-        <Text size={13} color="#ff8787">
+        <Text size={13} color={colors.danger}>
           {error}
         </Text>
       ) : hint ? (
@@ -60,7 +63,7 @@ export function TextField({ label, hint, error, ...input }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = themed((colors) => ({
   wrap: { gap: 6, maxWidth: 560 },
   input: {
     height: 48,
@@ -74,6 +77,6 @@ const styles = StyleSheet.create({
     fontSize: 16,
   },
   focused: { borderColor: colors.focusRing },
-  invalid: { borderColor: '#ff8787' },
+  invalid: { borderColor: colors.danger },
   hint: { lineHeight: 18 },
-});
+}));
