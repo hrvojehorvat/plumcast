@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { extendTimer, startTimer, type SleepChoice, type SleepTimer } from '../core/sleepTimer';
+import { startTimer, type SleepChoice, type SleepTimer } from '../core/sleepTimer';
 
 /**
  * The sleep timer of the open player (src/core/sleepTimer.ts). It belongs to the player session, not to one
@@ -24,7 +24,6 @@ export function useSleepTimer(): SleepTimer | null {
 /** What's on in the live player, for "End of programme" (null in movies and replays, or without a guide). */
 export interface SleepGuide {
   nowEnd: number;
-  next: { title: string; end: number } | null;
 }
 
 /** Which sleep dialog is open over the player. */
@@ -56,7 +55,7 @@ export const sleepUi = {
   close: () => setUi({ menu: 'none' }),
   /** The live player reports what's on; others report null. Unchanged values don't notify. */
   setGuide(guide: SleepGuide | null) {
-    const same = guide === ui.guide || (guide && ui.guide && guide.nowEnd === ui.guide.nowEnd && guide.next?.end === ui.guide.next?.end && guide.next?.title === ui.guide.next?.title);
+    const same = guide === ui.guide || (guide && ui.guide && guide.nowEnd === ui.guide.nowEnd);
     if (!same) setUi({ guide });
   },
 };
@@ -68,10 +67,6 @@ export const sleepTimer = {
     const next = startTimer(choice, now, programmeEnd);
     if (next) set(next);
     return next !== null;
-  },
-  /** "Still watching?" answered: the same period again. */
-  extend(nextProgrammeEnd: number | null = null, now = Date.now()) {
-    if (timer) set(extendTimer(timer, now, nextProgrammeEnd));
   },
   clear() {
     if (timer) set(null);

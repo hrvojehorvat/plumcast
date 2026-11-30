@@ -166,8 +166,8 @@ function LivePlayer({ session }: { session: LiveSession }) {
   const next = info?.next;
   // The sleep timer's "End of programme" follows what's on here (src/player/sleep.ts).
   useEffect(() => {
-    sleepUi.setGuide(now ? { nowEnd: now.end, next: next ? { title: next.title, end: next.end } : null } : null);
-  }, [now, next]);
+    sleepUi.setGuide(now ? { nowEnd: now.end } : null);
+  }, [now]);
   useEffect(() => () => sleepUi.setGuide(null), []);
   // What's on now on a channel that records can be watched from its start.
   const restartable = replayDays(channel) > 0 && now ? now : null;

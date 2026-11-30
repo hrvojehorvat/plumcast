@@ -1,6 +1,6 @@
 /**
  * Sleep timer: after a chosen time the player closes and the TV turns off (spec .ai/specs/sleep-timer.md).
- * A minute before the end a "Still watching?" card counts down; any key then starts the same period again.
+ * A minute before the end a "Still watching?" card counts down; any key then turns the timer off.
  * Pure logic, times in unix ms; the player session store lives in src/player/sleep.ts.
  */
 
@@ -12,8 +12,6 @@ export const CUSTOM_MAX = 600;
 export const DEFAULT_CUSTOM = 45;
 /** How long before the end the "Still watching?" card shows. */
 export const WARNING_MS = 60_000;
-/** "End of programme" with no guide for the next programme extends by this much. */
-export const PROGRAMME_FALLBACK_MINUTES = 30;
 
 export type SleepChoice = { kind: 'minutes'; minutes: number } | { kind: 'programme' };
 
@@ -49,16 +47,6 @@ export function startTimer(choice: SleepChoice, now: number, programmeEnd: numbe
   }
   if (programmeEnd === null || programmeEnd <= now) return null;
   return { choice, endsAt: programmeEnd };
-}
-
-/**
- * "Still watching?" answered: the same period again from now. "End of programme" runs to the end of the
- * programme after it (`nextProgrammeEnd`), or PROGRAMME_FALLBACK_MINUTES when the guide doesn't know.
- */
-export function extendTimer(timer: SleepTimer, now: number, nextProgrammeEnd: number | null = null): SleepTimer {
-  if (timer.choice.kind === 'minutes') return { ...timer, endsAt: now + timer.choice.minutes * 60_000 };
-  const endsAt = nextProgrammeEnd !== null && nextProgrammeEnd > now ? nextProgrammeEnd : now + PROGRAMME_FALLBACK_MINUTES * 60_000;
-  return { ...timer, endsAt };
 }
 
 export function sleepPhase(timer: SleepTimer, now: number): SleepPhase {
