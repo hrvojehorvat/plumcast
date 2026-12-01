@@ -34,3 +34,46 @@ export const UPDATE_CHECK_EVERY_MS = 12 * 3_600_000;
 export function shouldCheck(lastCheckedAt: number | null, now: number): boolean {
   return lastCheckedAt === null || !(now - lastCheckedAt < UPDATE_CHECK_EVERY_MS) || now < lastCheckedAt;
 }
+
+/** The APK a release carries; only this repo's release downloads count (src/data/updates.ts downloads it). */
+export interface ApkAsset {
+  url: string;
+  /** Bytes, as GitHub lists them; the download is kept only at exactly this size. */
+  size: number;
+}
+
+export const APK_NAME = 'plumcast.apk';
+export const APK_URL_PREFIX = 'https://github.com/hrvojehorvat/plumcast/releases/download/';
+
+/** `plumcast.apk` of GitHub's "latest release" answer, or null (missing, another host, no size). */
+export function latestReleaseApk(json: unknown): ApkAsset | null {
+  if (!json || typeof json !== 'object') return null;
+  const assets = (json as { assets?: unknown }).assets;
+  if (!Array.isArray(assets)) return null;
+  for (const a of assets) {
+    if (!a || typeof a !== 'object') continue;
+    const { name, browser_download_url: url, size } = a as { name?: unknown; browser_download_url?: unknown; size?: unknown };
+    if (name !== APK_NAME || typeof url !== 'string' || !url.startsWith(APK_URL_PREFIX) || url.includes('..')) continue;
+    if (typeof size !== 'number' || !Number.isInteger(size) || size <= 0) continue;
+    return { url, size };
+  }
+  return null;
+}
+
+/** Saved APK asset (settings text) back to an object; null when it isn't one. */
+export function parseApkAsset(text: string | null): ApkAsset | null {
+  if (!text) return null;
+  try {
+    const a = JSON.parse(text) as { url?: unknown; size?: unknown };
+    return latestReleaseApk({ assets: [{ name: APK_NAME, browser_download_url: a.url, size: a.size }] });
+  } catch {
+    return null;
+  }
+}
+
+/** 0–100 for "Downloading… 42%"; the server's total when it sends one, else the size GitHub listed. */
+export function downloadPercent(written: number, total: number, expected: number): number {
+  const of = total > 0 ? total : expected;
+  if (!(of > 0) || !(written > 0)) return 0;
+  return Math.min(100, Math.floor((written / of) * 100));
+}

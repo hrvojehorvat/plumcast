@@ -1,0 +1,20 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'com.mrvoje.plumcast'
+version = '1.0.0'
+
+android {
+  namespace "com.mrvoje.plumcast.update"
+  defaultConfig {
+    versionCode 1
+    versionName '1.0.0'
+  }
+}
+
+dependencies {
+  // FileProvider; the app already ships androidx.core, Gradle picks the app's (higher) version.
+  implementation 'androidx.core:core:1.13.1'
+}

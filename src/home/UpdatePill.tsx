@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { View } from 'react-native';
-import { openDownload, useUpdateState } from '../data/updates';
+import { pressUpdate, updateButton, useUpdateState } from '../data/updates';
 import { Focusable } from '../ui/Focusable';
 import { useI18n } from '../ui/i18n';
 import { Icon } from '../ui/Icon';
@@ -9,9 +9,9 @@ import { themed, useColors } from '../ui/theme';
 import { radius } from '../ui/tokens';
 
 /**
- * Home's top-right note when a newer Plumcast is out (Settings → About → Check for updates). Download opens
- * the APK link; it never downloads or installs by itself. Many Android TVs have nothing to open a link with:
- * then it says where to type the link instead (the Downloader app on Fire TV).
+ * Home's top-right note when a newer Plumcast is out (Settings → About → Check for updates). The button goes
+ * Download → Downloading… % → Install (src/data/updates.ts); nothing happens unless it is pressed. Where the
+ * link or the installer can't be opened, it says where to type the link instead (the Downloader app on Fire TV).
  */
 export function UpdatePill() {
   const { t } = useI18n();
@@ -20,20 +20,26 @@ export function UpdatePill() {
   const update = useUpdateState();
   const [noBrowser, setNoBrowser] = useState(false);
   if (update.status !== 'available' || !update.latest) return null;
+  const button = updateButton(update.download);
+  const label = t(button.key, button.values);
   const open = () => {
-    void openDownload().then((ok) => setNoBrowser(!ok));
+    void pressUpdate().then((ok) => setNoBrowser(!ok));
   };
   return (
     <View style={styles.pill}>
       <Icon name="down" size={14} color={colors.accentLight} />
       <Text weight="semibold" size={13}>
-        {noBrowser ? t('home.updateNoBrowser') : t('home.updateAvailable', { v: update.latest })}
+        {noBrowser
+          ? t('home.updateNoBrowser')
+          : update.download.status === 'failed'
+            ? t('home.updateDownloadFailed')
+            : t('home.updateAvailable', { v: update.latest })}
       </Text>
       {noBrowser ? null : (
-        <Focusable accessibilityLabel={t('home.updateDownload')} onSelect={open}>
+        <Focusable accessibilityLabel={label} onSelect={open}>
           {({ isFocused }) => (
-            <View style={[styles.button, isFocused && styles.focused]}>
-              <Text weight="semibold" size={13} color="#ffffff">{t('home.updateDownload')}</Text>
+            <View style={[styles.button, button.busy && styles.busy, isFocused && styles.focused]}>
+              <Text weight="semibold" size={13} color="#ffffff">{label}</Text>
             </View>
           )}
         </Focusable>
@@ -56,5 +62,7 @@ const useStyles = themed((colors) => ({
     backgroundColor: colors.glass,
   },
   button: { paddingHorizontal: 12, paddingVertical: 5, borderRadius: radius.pill, backgroundColor: colors.accent, borderWidth: 2, borderColor: 'transparent' },
+  // Downloading: stays focusable (the D-pad focus doesn't jump away), presses are ignored.
+  busy: { opacity: 0.6 },
   focused: { borderColor: colors.focusRing },
 }));

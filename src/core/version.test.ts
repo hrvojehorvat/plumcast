@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isNewer, latestReleaseVersion, parseVersion, shouldCheck, UPDATE_CHECK_EVERY_MS } from './version';
+import { APK_URL_PREFIX, downloadPercent, isNewer, latestReleaseApk, latestReleaseVersion, parseApkAsset, parseVersion, shouldCheck, UPDATE_CHECK_EVERY_MS } from './version';
 
 describe('versions', () => {
   it('reads app versions and release tags', () => {
@@ -47,5 +47,41 @@ describe('how often it checks by itself', () => {
 
   it('checks again when the clock went back (a last check "in the future")', () => {
     expect(shouldCheck(10 * UPDATE_CHECK_EVERY_MS, 1_000)).toBe(true);
+  });
+});
+
+describe('the APK of the latest release', () => {
+  const apk = { name: 'plumcast.apk', browser_download_url: 'https://github.com/hrvojehorvat/plumcast/releases/download/v1.7.2/plumcast.apk', size: 80_000_000 };
+
+  it('takes plumcast.apk with its size', () => {
+    expect(latestReleaseApk({ assets: [{ name: 'notes.txt' }, apk] })).toEqual({ url: apk.browser_download_url, size: 80_000_000 });
+  });
+
+  it('ignores other hosts, other files and missing sizes', () => {
+    expect(latestReleaseApk({ assets: [{ ...apk, browser_download_url: 'https://evil.example/plumcast.apk' }] })).toBeNull();
+    expect(latestReleaseApk({ assets: [{ ...apk, browser_download_url: 'https://github.com/someone/plumcast/releases/download/v1/plumcast.apk' }] })).toBeNull();
+    expect(latestReleaseApk({ assets: [{ ...apk, browser_download_url: `${APK_URL_PREFIX}../../x/plumcast.apk` }] })).toBeNull();
+    expect(latestReleaseApk({ assets: [{ ...apk, name: 'other.apk' }] })).toBeNull();
+    expect(latestReleaseApk({ assets: [{ ...apk, size: 0 }] })).toBeNull();
+    expect(latestReleaseApk({ tag_name: 'v1.7.2' })).toBeNull();
+    expect(latestReleaseApk(null)).toBeNull();
+  });
+
+  it('reads back what was saved', () => {
+    const a = latestReleaseApk({ assets: [apk] });
+    expect(parseApkAsset(JSON.stringify(a))).toEqual(a);
+    expect(parseApkAsset('{"url":"https://evil.example/plumcast.apk","size":5}')).toBeNull();
+    expect(parseApkAsset('not json')).toBeNull();
+    expect(parseApkAsset(null)).toBeNull();
+  });
+});
+
+describe('download progress', () => {
+  it('uses the server total, else the listed size', () => {
+    expect(downloadPercent(42, 100, 999)).toBe(42);
+    expect(downloadPercent(50, -1, 200)).toBe(25);
+    expect(downloadPercent(0, 100, 100)).toBe(0);
+    expect(downloadPercent(150, 100, 100)).toBe(100);
+    expect(downloadPercent(10, -1, 0)).toBe(0);
   });
 });
