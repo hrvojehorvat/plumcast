@@ -7,7 +7,7 @@ import { LIVE_DELAYS, liveDelayMs, prefsForDelay, prefsForFormat, type LiveDelay
 import { allowedFormat, type StreamFormat } from '../core/streams';
 import { clearGuideCache } from '../data/guide';
 import { setPrefs, usePrefs } from '../data/prefs';
-import { checkForUpdates, pressUpdate, updateButton, useUpdateState } from '../data/updates';
+import { checkForUpdates, hasUpdate, pressUpdate, updateButton, useUpdateState } from '../data/updates';
 import { activePlaylist, usePlaylists } from '../data/store';
 import { screenOff, useScreenOffAllowed } from '../player/screenOff';
 import { lastBufferLevel } from '../player/useBufferLevel';
@@ -196,7 +196,7 @@ function UpdateSettings() {
   const { updateCheck } = usePrefs();
   const update = useUpdateState();
   const [noBrowser, setNoBrowser] = useState(false);
-  const available = update.status === 'available' && !!update.latest;
+  const available = hasUpdate(update);
   const button = updateButton(update.download);
   const status =
     update.status === 'checking'
