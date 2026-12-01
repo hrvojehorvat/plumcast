@@ -23,9 +23,9 @@ mpegts.LoggingControl.applyConfig({
  * Browser playback (dev testing). MPEG-TS goes through mpegts.js, HLS through hls.js (or
  * natively in Safari); both feed a plain <video> via Media Source Extensions.
  */
-export function Video({ url, muted, live = true, paused, style, onPlaying, onBuffering, onError, onProgress, onEnd, startAt, seek, onDuration, liveBuffer }: VideoProps) {
+export function Video({ url, muted, live = true, paused, style, onPlaying, onBuffering, onError, onProgress, onEnd, startAt, seek, onDuration, onSize, liveBuffer }: VideoProps) {
   const ref = useRef<HTMLVideoElement>(null);
-  const callbacks = useLatest({ onPlaying, onBuffering, onError, onProgress, onEnd, onDuration });
+  const callbacks = useLatest({ onPlaying, onBuffering, onError, onProgress, onEnd, onDuration, onSize });
   const pausedRef = useLatest(paused);
   const startRef = useLatest(startAt);
   useVideoOnScreen();
@@ -125,7 +125,12 @@ export function Video({ url, muted, live = true, paused, style, onPlaying, onBuf
       const start = startRef.current;
       if (start && start > 0 && !live) el.currentTime = start;
     };
+    // The picture's size, again whenever it changes (hls.js switching quality).
+    const onResize = () => {
+      if (el.videoWidth && el.videoHeight) callbacks.current.onSize?.(el.videoWidth, el.videoHeight);
+    };
     el.addEventListener('loadedmetadata', onMeta);
+    el.addEventListener('resize', onResize);
     el.addEventListener('playing', onPlayingEvt);
     el.addEventListener('waiting', onWaiting);
     el.addEventListener('error', onMediaError);
@@ -138,6 +143,7 @@ export function Video({ url, muted, live = true, paused, style, onPlaying, onBuf
       el.removeEventListener('timeupdate', onTime);
       el.removeEventListener('ended', onEnded);
       el.removeEventListener('loadedmetadata', onMeta);
+      el.removeEventListener('resize', onResize);
       destroy();
     };
   }, [url, live, callbacks, pausedRef, startRef, liveBuffer]);

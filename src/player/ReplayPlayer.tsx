@@ -15,9 +15,10 @@ import { useQuery } from '../ui/useQuery';
 import { useTimeFormat } from '../ui/useTimeFormat';
 import type { ButtonRect } from './barNav';
 import type { PlayerKey } from './keys';
-import { ActionBar, ErrorCard, moveHighlight, moveVertical, playerStyles as styles, sleepAction, splitHighlight, statsActions, type Action } from './parts';
+import { ActionBar, ErrorCard, QualityBadge, moveHighlight, moveVertical, playerStyles as styles, sleepAction, splitHighlight, statsActions, useQuality, type Action } from './parts';
 import { clampSeek, seekStep } from './seek';
 import { livePlayer, type LiveSession, type Replay } from './store';
+import { useTrackChoice } from './trackChoice';
 import { usePlayerKeys } from './usePlayerKeys';
 import { useSleepTimer } from './sleep';
 import { createStallWatch } from '../core/stallWatch';
@@ -81,6 +82,7 @@ export function ReplayPlayer({ session, replay }: { session: LiveSession; replay
     return result;
   });
   const url = found === undefined ? undefined : found.url;
+  const tracks = useTrackChoice(url ?? '');
   const source = found?.url ? found.source : null;
   const missing = found?.url === null && found.reason === 'missing';
 
@@ -182,6 +184,7 @@ export function ReplayPlayer({ session, replay }: { session: LiveSession; replay
     { key: 'fwd', icon: 'forward', label: t('player.forward10'), run: () => jump(position + TEN_MIN) },
     { key: 'start', icon: 'catchup', label: t('player.restart'), run: () => jump(programme.start) },
     { key: 'live', icon: 'live', label: t('player.goLive'), run: livePlayer.goLive },
+    ...tracks.actions,
     sleepAction(sleep, t),
     ...statsActions(playbackStats, t),
     { key: 'close', icon: 'close', label: t('player.close'), run: livePlayer.close },
@@ -267,6 +270,7 @@ export function ReplayPlayer({ session, replay }: { session: LiveSession; replay
     }
   };
   usePlayerKeys(onKey);
+  const { quality, onSize } = useQuality(`${url}#${status.attempt}`);
 
   const length = programme.end - programme.start;
   const shown = target ?? position;
@@ -278,6 +282,10 @@ export function ReplayPlayer({ session, replay }: { session: LiveSession; replay
       {url && buffer && !failed && !status.ended ? (
         <Video
           key={`${url}#${status.attempt}`}
+          onSize={onSize}
+          onTracks={tracks.onTracks}
+          audioTrack={tracks.audioTrack}
+          textTrack={tracks.textTrack}
           url={url}
           live={false}
           onBandwidth={(bps) => recordSpeed(session.playlistId, bps)}
@@ -365,6 +373,7 @@ export function ReplayPlayer({ session, replay }: { session: LiveSession; replay
                   <Text size={13} color={colors.textMuted}>{'  ·  '}{t('player.recordingFrom', { name: source.name })}</Text>
                 ) : null}
               </Text>
+              <QualityBadge quality={quality} />
             </View>
             <View style={styles.programme}>
               <Text weight="semibold" size={18} numberOfLines={1}>{programme.title}</Text>
@@ -393,6 +402,7 @@ export function ReplayPlayer({ session, replay }: { session: LiveSession; replay
           </View>
         </View>
       ) : null}
+      {tracks.picker}
     </View>
   );
 }

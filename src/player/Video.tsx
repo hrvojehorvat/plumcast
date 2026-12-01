@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import RNVideo, { BufferingStrategyType, type BufferConfig, type VideoRef } from 'react-native-video';
+import RNVideo, { BufferingStrategyType, SelectedTrackType, type BufferConfig, type SelectedTrack, type VideoRef } from 'react-native-video';
 import { fileBuffer, HEAD_START_MS, type BufferLevel } from '../core/buffer';
 import type { LiveBuffer } from '../core/liveDelay';
+import type { MediaTrack } from '../core/tracks';
 import { EMPTY_STATS, type PlaybackStats } from '../core/playbackStats';
 import { usePrefs } from '../data/prefs';
 import { Stats } from './Stats';
@@ -42,11 +43,15 @@ function liveBufferConfig(b: LiveBuffer): BufferConfig {
   };
 }
 
+type ReportedTrack = { index: number; title?: string; language?: string; selected?: boolean };
+const toTracks = (list: readonly ReportedTrack[] | undefined): MediaTrack[] =>
+  (list ?? []).map((tr) => ({ index: tr.index, title: tr.title, language: tr.language, selected: tr.selected }));
+
 /** Media3's first speed reports are its built-in guess, not a measurement: ignored for this long. */
 const BANDWIDTH_SETTLE_MS = 5_000;
 
 /** Android / Fire TV playback through Media3 (ExoPlayer): HLS, MPEG-TS, MP4, MKV. */
-export function Video({ url, live = true, muted, paused, style, onPlaying, onBuffering, onError, onProgress, onEnd, startAt, seek, onDuration, onBandwidth, buffer, headStart, averageBps, liveBuffer, liveDrops, liveAccount }: VideoProps) {
+export function Video({ url, live = true, muted, paused, style, onPlaying, onBuffering, onError, onProgress, onEnd, startAt, seek, onDuration, onBandwidth, onSize, onTracks, audioTrack, textTrack, buffer, headStart, averageBps, liveBuffer, liveDrops, liveAccount }: VideoProps) {
   const ref = useRef<VideoRef>(null);
   const prefs = usePrefs();
   const { movieBuffer } = prefs;
@@ -61,6 +66,15 @@ export function Video({ url, live = true, muted, paused, style, onPlaying, onBuf
   const started = useRef(false);
   const [mountedAt] = useState(() => Date.now());
   useVideoOnScreen();
+  // The same object while the choice stays: a new one would make Media3 reselect tracks on every render.
+  const selectedAudio = useMemo<SelectedTrack | undefined>(() => (audioTrack === undefined ? undefined : { type: SelectedTrackType.INDEX, value: audioTrack }), [audioTrack]);
+  const selectedText = useMemo<SelectedTrack>(() => (textTrack == null ? { type: SelectedTrackType.DISABLED } : { type: SelectedTrackType.INDEX, value: textTrack }), [textTrack]);
+  // Audio and subtitles arrive in separate events: report both together.
+  const tracks = useRef<{ audio: MediaTrack[]; text: MediaTrack[] }>({ audio: [], text: [] });
+  const reportTracks = (patch: Partial<{ audio: MediaTrack[]; text: MediaTrack[] }>) => {
+    tracks.current = { ...tracks.current, ...patch };
+    onTracks?.(tracks.current);
+  };
   useEffect(() => {
     if (seek && Number.isFinite(seek.seconds)) ref.current?.seek(Math.max(0, seek.seconds));
   }, [seek]);
@@ -85,21 +99,24 @@ export function Video({ url, live = true, muted, paused, style, onPlaying, onBuf
         muted={muted}
         paused={paused}
         progressUpdateInterval={500}
+        selectedAudioTrack={selectedAudio}
+        selectedTextTrack={selectedText}
+        onAudioTracks={(e) => reportTracks({ audio: toTracks(e.audioTracks) })}
+        onTextTracks={(e) => reportTracks({ text: toTracks(e.textTracks) })}
         reportBandwidth
         onLoad={(e) => {
-          if (playbackStats) {
-            const track = e.videoTracks.find((v) => v.selected) ?? e.videoTracks[0];
-            note({
-              width: e.naturalSize.width || track?.width || 0,
-              height: e.naturalSize.height || track?.height || 0,
-              codec: track?.codecs ?? '',
-              streamBps: track?.bitrate ?? 0,
-            });
-          }
+          const track = e.videoTracks.find((v) => v.selected) ?? e.videoTracks[0];
+          const width = e.naturalSize.width || track?.width || 0;
+          const height = e.naturalSize.height || track?.height || 0;
+          note({ width, height, codec: track?.codecs ?? '', streamBps: track?.bitrate ?? 0 });
+          onSize?.(width, height);
+          reportTracks({ audio: toTracks(e.audioTracks), text: toTracks(e.textTracks) });
           if (e.duration > 0) onDuration?.(e.duration);
         }}
         onBandwidthUpdate={(e) => {
           note({ networkBps: e.bitrate });
+          // Each report carries the picture playing now: HLS may have switched quality since onLoad.
+          if (e.width && e.height) onSize?.(e.width, e.height);
           if (Date.now() - mountedAt >= BANDWIDTH_SETTLE_MS) onBandwidth?.(e.bitrate);
         }}
         onProgress={

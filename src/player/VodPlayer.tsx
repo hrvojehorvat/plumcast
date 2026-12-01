@@ -17,8 +17,9 @@ import { colors } from '../ui/tokens';
 import { useLatest, useQuery } from '../ui/useQuery';
 import type { ButtonRect } from './barNav';
 import type { PlayerKey } from './keys';
-import { ActionBar, ErrorCard, moveHighlight, moveVertical, playerStyles as styles, sleepAction, splitHighlight, statsActions, type Action } from './parts';
+import { ActionBar, ErrorCard, QualityBadge, moveHighlight, moveVertical, playerStyles as styles, sleepAction, splitHighlight, statsActions, useQuality, type Action } from './parts';
 import { moviePlayer, type VodItem, type VodSession } from './store';
+import { useTrackChoice } from './trackChoice';
 import { usePlayerKeys } from './usePlayerKeys';
 import { useSleepTimer } from './sleep';
 import { averageBitrate } from '../core/netSpeed';
@@ -77,6 +78,7 @@ export function VodPlayer({ session }: { session: VodSession }) {
   const { lock, unlock } = useLockSpatialNavigation();
 
   const url = useQuery(playlist ? `${playlist.id}|${item.kind}|${id}` : null, () => itemUrl(playlist!, item));
+  const tracks = useTrackChoice(url ?? '');
 
   // The video's average bitrate, for Auto buffer: the provider's number, else file size ÷ length (one small
   // request, remembered), else none. Undefined while still finding out.
@@ -223,6 +225,7 @@ export function VodPlayer({ session }: { session: VodSession }) {
     { key: 'fwd', icon: 'forward', label: t('player.forward10'), run: () => jump(positionMs + TEN_MIN) },
     { key: 'start', icon: 'catchup', label: t('player.restart'), run: () => jump(0) },
     ...(next ? [{ key: 'nextEp', icon: 'next' as const, label: t('series.nextEpisode'), run: () => void playNext(session) }] : []),
+    ...tracks.actions,
     sleepAction(sleep, t),
     ...statsActions(playbackStats, t),
     close,
@@ -291,6 +294,7 @@ export function VodPlayer({ session }: { session: VodSession }) {
     }
   };
   usePlayerKeys(onKey);
+  const { quality, onSize } = useQuality(`${url}#${attempt.n}`);
 
   const shown = target ?? positionMs;
   const progress = length ? Math.max(0, Math.min(1, shown / length)) : 0;
@@ -300,6 +304,10 @@ export function VodPlayer({ session }: { session: VodSession }) {
       {url && buffer && !broken && !ended ? (
         <Video
           key={`${url}#${attempt.n}`}
+          onSize={onSize}
+          onTracks={tracks.onTracks}
+          audioTrack={tracks.audioTrack}
+          textTrack={tracks.textTrack}
           url={url}
           live={false}
           paused={paused}
@@ -374,7 +382,10 @@ export function VodPlayer({ session }: { session: VodSession }) {
       {overlay ? (
         <View style={styles.panel} pointerEvents="box-none">
           <View style={styles.panelInner}>
-            <Text weight="bold" size={20} numberOfLines={1}>{session.title}</Text>
+            <View style={styles.channelLine}>
+              <Text weight="bold" size={20} numberOfLines={1} style={styles.flex}>{session.title}</Text>
+              <QualityBadge quality={quality} />
+            </View>
             <View style={[styles.timeRow, styles.timeline, onTimeline && styles.timelineFocused]}>
               <Text size={14} weight="semibold" color={target !== null ? colors.accentLight : colors.text}>{formatClock(shown)}</Text>
               <View style={[styles.track, onTimeline && styles.trackFocused]}>
@@ -395,6 +406,7 @@ export function VodPlayer({ session }: { session: VodSession }) {
           </View>
         </View>
       ) : null}
+      {tracks.picker}
     </View>
   );
 }

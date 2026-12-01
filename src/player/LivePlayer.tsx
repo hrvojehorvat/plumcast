@@ -20,10 +20,11 @@ import { StayDark } from '../ui/theme';
 import { colors } from '../ui/tokens';
 import { moveAcrossLines, type ButtonRect } from './barNav';
 import { addDigit, type PlayerKey } from './keys';
-import { ActionBar, ErrorCard, moveHighlight, playerStyles as styles, sleepAction, splitHighlight, statsActions, type Action } from './parts';
+import { ActionBar, ErrorCard, QualityBadge, moveHighlight, playerStyles as styles, sleepAction, splitHighlight, statsActions, useQuality, type Action } from './parts';
 import { ReplayPlayer } from './ReplayPlayer';
 import { VodPlayer } from './VodPlayer';
 import { livePlayer, liveSessionSnapshot, useLiveSession, useVodSession, vodKey, vodSessionSnapshot, type LiveSession } from './store';
+import { useTrackChoice } from './trackChoice';
 import { usePlayerKeys } from './usePlayerKeys';
 import { sleepTimer, sleepUi, useSleepTimer } from './sleep';
 import { SleepHost } from './SleepHost';
@@ -87,6 +88,7 @@ function LivePlayer({ session }: { session: LiveSession }) {
   const { lock, unlock } = useLockSpatialNavigation();
 
   const url = useStreamUrl(playlist, channel);
+  const tracks = useTrackChoice(url ?? '');
   // Read once per player: a new reserve would restart the stream. Only an HLS link can play behind live
   // (an M3U link may be anything; an account may offer only MPEG-TS).
   const [delayBuffer] = useState(() => liveBuffer(liveDelay));
@@ -185,6 +187,7 @@ function LivePlayer({ session }: { session: LiveSession }) {
     ...(replayDays(channel) > 0 ? [{ key: 'archive', icon: 'archive' as const, label: t('player.catchup'), run: openArchive }] : []),
     { key: 'down', icon: 'up' as const, label: t('player.channelDown'), run: () => livePlayer.step(-1) },
     { key: 'up', icon: 'down' as const, label: t('player.channelUp'), run: () => livePlayer.step(1) },
+    ...tracks.actions,
     sleepAction(sleep, t),
     // Live stats come with the live delay: no delay (or no HLS link), no stats button.
     ...(reserve ? statsActions(liveStats, t, 'liveStats') : []),
@@ -283,6 +286,7 @@ function LivePlayer({ session }: { session: LiveSession }) {
     }
   };
   usePlayerKeys(onKey);
+  const { quality, onSize } = useQuality(`${url}#${live.attempt}`);
 
   const time = useTimeFormat();
 
@@ -295,6 +299,10 @@ function LivePlayer({ session }: { session: LiveSession }) {
           liveBuffer={reserve}
           liveDrops={live.drops}
           liveAccount={account}
+          onSize={onSize}
+          onTracks={tracks.onTracks}
+          audioTrack={tracks.audioTrack}
+          textTrack={tracks.textTrack}
           style={StyleSheet.absoluteFill}
           onBandwidth={(bps) => recordSpeed(session.playlistId, bps)}
           onPlaying={() => {
@@ -336,6 +344,7 @@ function LivePlayer({ session }: { session: LiveSession }) {
               {channel.num !== null ? <Text weight="bold" size={22} color={colors.accentLight}>{channel.num}</Text> : null}
               {channel.logo ? <Image source={{ uri: channel.logo }} resizeMethod="resize" style={styles.logo} resizeMode="contain" /> : null}
               <Text weight="bold" size={22} numberOfLines={1} style={styles.flex}>{channel.name}</Text>
+              <QualityBadge quality={quality} />
               {channel.favorite ? <Icon name="star" size={20} color={colors.accentLight} filled /> : null}
             </View>
             {now ? (
@@ -374,6 +383,7 @@ function LivePlayer({ session }: { session: LiveSession }) {
           </View>
         </View>
       ) : null}
+      {tracks.picker}
     </View>
   );
 }
