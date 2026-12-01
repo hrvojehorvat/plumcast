@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { APK_URL_PREFIX, downloadPercent, isNewer, latestReleaseApk, latestReleaseVersion, parseApkAsset, parseVersion, shouldCheck, UPDATE_CHECK_EVERY_MS, updateButton, updateStep } from './version';
+import { APK_URL_PREFIX, downloadPercent, isNewer, latestReleaseApk, latestReleaseVersion, parseApkAsset, parseVersion, shouldCheck, UPDATE_CHECK_EVERY_MS, updateButton, updateOffered, updateStep } from './version';
 
 describe('versions', () => {
   it('reads app versions and release tags', () => {
@@ -104,5 +104,17 @@ describe('the update button', () => {
     expect(updateButton({ status: 'downloading', percent: 42 })).toEqual({ key: 'home.updateDownloading', values: { p: 42 }, icon: 'download', busy: true });
     expect(updateButton({ status: 'ready', percent: 100 })).toEqual({ key: 'home.updateInstall', icon: 'check', busy: false });
     expect(updateButton({ status: 'failed', percent: 0 })).toEqual({ key: 'home.updateDownload', icon: 'download', busy: false });
+  });
+});
+
+describe('when the update button shows', () => {
+  it('shows for a newer release, whatever the check is doing', () => {
+    expect(updateOffered('1.8.1', '1.8.0')).toBe(true);
+  });
+
+  it('hides when there is nothing newer or nothing known', () => {
+    expect(updateOffered('1.8.0', '1.8.0')).toBe(false);
+    expect(updateOffered('1.7.2', '1.8.0')).toBe(false);
+    expect(updateOffered(null, '1.8.0')).toBe(false);
   });
 });

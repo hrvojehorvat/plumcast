@@ -104,3 +104,11 @@ export function updateButton(download: { status: UpdateDownloadStatus; percent: 
   if (download.status === 'ready') return { key: 'home.updateInstall', icon: 'check', busy: false };
   return { key: 'home.updateDownload', icon: 'download', busy: false };
 }
+
+/**
+ * Whether the update button shows. It stays while a check runs (Check now, or Download asking GitHub for the
+ * APK): taking it away and back moved the remote's focus off it and put it after Check now in D-pad order.
+ */
+export function updateOffered(latest: string | null, current: string): boolean {
+  return !!latest && isNewer(latest, current);
+}

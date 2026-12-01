@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { View } from 'react-native';
-import { pressUpdate, updateButton, useUpdateState } from '../data/updates';
+import { hasUpdate, pressUpdate, updateButton, useUpdateState } from '../data/updates';
 import { Focusable } from '../ui/Focusable';
 import { useI18n } from '../ui/i18n';
 import { Icon } from '../ui/Icon';
@@ -19,7 +19,7 @@ export function UpdatePill() {
   const styles = useStyles();
   const update = useUpdateState();
   const [noBrowser, setNoBrowser] = useState(false);
-  if (update.status !== 'available' || !update.latest) return null;
+  if (!hasUpdate(update) || !update.latest) return null;
   const button = updateButton(update.download);
   const label = t(button.key, button.values);
   const open = () => {

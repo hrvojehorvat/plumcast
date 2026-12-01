@@ -14,6 +14,7 @@ import {
   shouldCheck,
   UPDATE_CHECK_EVERY_MS,
   type UpdateDownloadStatus,
+  updateOffered,
   updateStep,
 } from '../core/version';
 import { getSetting, setSetting } from './db';
@@ -198,6 +199,9 @@ export function pressUpdate(): Promise<boolean> {
 }
 
 export { updateButton } from '../core/version';
+
+/** Whether a newer Plumcast is known: the Home pill and the Settings button show (also while a check runs). */
+export const hasUpdate = (s: UpdateState): boolean => updateOffered(s.latest, appVersion());
 
 let downloading: Promise<void> | null = null;
 
