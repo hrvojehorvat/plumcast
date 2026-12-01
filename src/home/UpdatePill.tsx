@@ -27,7 +27,7 @@ export function UpdatePill() {
   };
   return (
     <View style={styles.pill}>
-      <Icon name="down" size={14} color={colors.accentLight} />
+      <Icon name="download" size={14} color={colors.accentLight} />
       <Text weight="semibold" size={13}>
         {noBrowser
           ? t('home.updateNoBrowser')
@@ -39,7 +39,8 @@ export function UpdatePill() {
         <Focusable accessibilityLabel={label} onSelect={open}>
           {({ isFocused }) => (
             <View style={[styles.button, button.busy && styles.busy, isFocused && styles.focused]}>
-              <Text weight="semibold" size={13} color="#ffffff">{label}</Text>
+              <Icon name={button.icon} size={14} color={button.busy ? colors.textMuted : '#ffffff'} />
+              <Text weight="semibold" size={13} color={button.busy ? colors.textMuted : '#ffffff'}>{label}</Text>
             </View>
           )}
         </Focusable>
@@ -61,8 +62,18 @@ const useStyles = themed((colors) => ({
     borderColor: colors.border,
     backgroundColor: colors.glass,
   },
-  button: { paddingHorizontal: 12, paddingVertical: 5, borderRadius: radius.pill, backgroundColor: colors.accent, borderWidth: 2, borderColor: 'transparent' },
-  // Downloading: stays focusable (the D-pad focus doesn't jump away), presses are ignored.
-  busy: { opacity: 0.6 },
+  button: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: radius.pill,
+    backgroundColor: colors.accent,
+    borderWidth: 2,
+    borderColor: 'transparent',
+  },
+  // Downloading: grey, presses ignored, but still focusable (the D-pad focus doesn't jump away).
+  busy: { backgroundColor: colors.glassStrong },
   focused: { borderColor: colors.focusRing },
 }));

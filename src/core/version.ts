@@ -77,3 +77,30 @@ export function downloadPercent(written: number, total: number, expected: number
   if (!(of > 0) || !(written > 0)) return 0;
   return Math.min(100, Math.floor((written / of) * 100));
 }
+
+/** Where the update download is (src/data/updates.ts). */
+export type UpdateDownloadStatus = 'idle' | 'downloading' | 'ready' | 'failed';
+
+/**
+ * What pressing the update button does. `canInstall`: this build can download and open Android's installer
+ * (the native module). Without it (web) the button opens the link; never on Android, where Android TV takes
+ * a link "successfully" with a stub that only shows a toast, so the press looked like it did nothing.
+ */
+export function updateStep(canInstall: boolean, status: UpdateDownloadStatus): 'link' | 'wait' | 'install' | 'download' {
+  if (!canInstall) return 'link';
+  if (status === 'downloading') return 'wait';
+  if (status === 'ready') return 'install';
+  return 'download';
+}
+
+/** The update button: label (message key + values), icon, and whether it is busy (grey, presses ignored, still focusable). */
+export function updateButton(download: { status: UpdateDownloadStatus; percent: number }): {
+  key: 'home.updateDownload' | 'home.updateDownloading' | 'home.updateInstall';
+  values?: { p: number };
+  icon: 'download' | 'check';
+  busy: boolean;
+} {
+  if (download.status === 'downloading') return { key: 'home.updateDownloading', values: { p: download.percent }, icon: 'download', busy: true };
+  if (download.status === 'ready') return { key: 'home.updateInstall', icon: 'check', busy: false };
+  return { key: 'home.updateDownload', icon: 'download', busy: false };
+}
