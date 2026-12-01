@@ -226,8 +226,8 @@ function UpdateSettings() {
       <Row style={styles.center}>
         {available ? (
           <Button
-            variant="primary"
-            icon="down"
+            variant={button.busy ? 'secondary' : 'primary'}
+            icon={button.icon}
             label={t(button.key, button.values)}
             busy={button.busy}
             onPress={() => void pressUpdate().then((ok) => setNoBrowser(!ok))}

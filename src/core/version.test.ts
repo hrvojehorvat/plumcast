@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { APK_URL_PREFIX, downloadPercent, isNewer, latestReleaseApk, latestReleaseVersion, parseApkAsset, parseVersion, shouldCheck, UPDATE_CHECK_EVERY_MS } from './version';
+import { APK_URL_PREFIX, downloadPercent, isNewer, latestReleaseApk, latestReleaseVersion, parseApkAsset, parseVersion, shouldCheck, UPDATE_CHECK_EVERY_MS, updateButton, updateStep } from './version';
 
 describe('versions', () => {
   it('reads app versions and release tags', () => {
@@ -83,5 +83,26 @@ describe('download progress', () => {
     expect(downloadPercent(0, 100, 100)).toBe(0);
     expect(downloadPercent(150, 100, 100)).toBe(100);
     expect(downloadPercent(10, -1, 0)).toBe(0);
+  });
+});
+
+describe('the update button', () => {
+  it('never opens the link on Android: download, wait, install', () => {
+    expect(updateStep(true, 'idle')).toBe('download');
+    expect(updateStep(true, 'failed')).toBe('download');
+    expect(updateStep(true, 'downloading')).toBe('wait');
+    expect(updateStep(true, 'ready')).toBe('install');
+  });
+
+  it('opens the link only where nothing can install (web)', () => {
+    expect(updateStep(false, 'idle')).toBe('link');
+    expect(updateStep(false, 'ready')).toBe('link');
+  });
+
+  it('is busy (grey, presses ignored) only while downloading, with a download icon, not a chevron', () => {
+    expect(updateButton({ status: 'idle', percent: 0 })).toEqual({ key: 'home.updateDownload', icon: 'download', busy: false });
+    expect(updateButton({ status: 'downloading', percent: 42 })).toEqual({ key: 'home.updateDownloading', values: { p: 42 }, icon: 'download', busy: true });
+    expect(updateButton({ status: 'ready', percent: 100 })).toEqual({ key: 'home.updateInstall', icon: 'check', busy: false });
+    expect(updateButton({ status: 'failed', percent: 0 })).toEqual({ key: 'home.updateDownload', icon: 'download', busy: false });
   });
 });

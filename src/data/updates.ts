@@ -13,6 +13,8 @@ import {
   parseApkAsset,
   shouldCheck,
   UPDATE_CHECK_EVERY_MS,
+  type UpdateDownloadStatus,
+  updateStep,
 } from '../core/version';
 import { getSetting, setSetting } from './db';
 import { appFetch } from './net';
@@ -30,8 +32,8 @@ export const LATEST_RELEASE_URL = 'https://api.github.com/repos/hrvojehorvat/plu
 export const DOWNLOAD_URL = 'https://mrvoje.com/plumcast.apk';
 
 /**
- * Opens the APK link (Home pill, Settings → About). False when nothing can open a link (many Android TVs):
- * then the caller says where to type it instead.
+ * Opens the APK link: web only (updateStep). False when nothing can open it: then the caller says where to type
+ * it instead.
  */
 export const openDownload = (): Promise<boolean> => Linking.openURL(DOWNLOAD_URL).then(() => true, () => false);
 
@@ -41,7 +43,7 @@ const APK = 'update.apk';
 
 export interface UpdateDownload {
   /** idle: Download; downloading: Downloading… %; ready: Install; failed: "Download failed" + Download again. */
-  status: 'idle' | 'downloading' | 'ready' | 'failed';
+  status: UpdateDownloadStatus;
   percent: number;
 }
 
@@ -175,39 +177,39 @@ function setDownload(download: UpdateDownload) {
   set({ ...state, download });
 }
 
-/** Whether Download fetches the APK itself; otherwise it opens the link (web, or a build without the module). */
-const inApp = () => FAKE || (!!native && !!state.apk);
+/** Whether this build downloads and installs itself (Android with the module); otherwise the link (web). */
+const canInstall = () => FAKE || !!native;
 
 /**
- * The button on the Home pill and in Settings. Download → Downloading… (presses ignored) → Install. False when
- * nothing could be opened (the link with no browser, or no installer): the caller shows the Downloader hint.
+ * The button on the Home pill and in Settings: Download → Downloading… (presses ignored) → Install. False when
+ * the installer (or, on web, the link) couldn't be opened: the caller shows the Downloader hint.
  */
 export function pressUpdate(): Promise<boolean> {
-  if (!inApp()) return openDownload();
-  switch (state.download.status) {
-    case 'downloading':
+  switch (updateStep(canInstall(), state.download.status)) {
+    case 'link':
+      return openDownload();
+    case 'wait':
       return Promise.resolve(true);
-    case 'ready':
+    case 'install':
       return Promise.resolve(install());
     default:
       return download().then(() => true);
   }
 }
 
-/** The button's label (message key + values) and whether presses wait for the download. */
-export function updateButton(download: UpdateDownload): {
-  key: 'home.updateDownload' | 'home.updateDownloading' | 'home.updateInstall';
-  values?: { p: number };
-  busy: boolean;
-} {
-  if (download.status === 'downloading') return { key: 'home.updateDownloading', values: { p: download.percent }, busy: true };
-  if (download.status === 'ready') return { key: 'home.updateInstall', busy: false };
-  return { key: 'home.updateDownload', busy: false };
+export { updateButton } from '../core/version';
+
+let downloading: Promise<void> | null = null;
+
+/** One download at a time: a second press while it starts (or asks GitHub) joins the first. */
+function download(): Promise<void> {
+  downloading ??= runDownload().finally(() => {
+    downloading = null;
+  });
+  return downloading;
 }
 
-async function download(): Promise<void> {
-  const version = state.latest;
-  const apk = state.apk;
+async function runDownload(): Promise<void> {
   setDownload({ status: 'downloading', percent: 0 });
   if (FAKE) {
     for (let p = 10; p <= 100; p += 10) {
@@ -217,6 +219,13 @@ async function download(): Promise<void> {
     setDownload({ status: 'ready', percent: 100 });
     return;
   }
+  // Only an older saved check lacks the APK (saved before 1.7.2): ask GitHub now instead of opening the link.
+  if (!state.apk) {
+    await checkForUpdates({ force: true });
+    setDownload({ status: 'downloading', percent: 0 });
+  }
+  const version = state.latest;
+  const apk = state.apk;
   if (!apk || !version) return setDownload({ status: 'failed', percent: 0 });
   try {
     removeDownloads();
