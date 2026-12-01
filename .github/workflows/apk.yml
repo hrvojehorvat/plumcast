@@ -60,7 +60,7 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5.0.2
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
 
       - name: Release checks
         if: startsWith(github.ref, 'refs/tags/v')
@@ -134,7 +134,7 @@ jobs:
     steps:
       # The APK's name can't come as a job output: GitHub drops any output that contains part of a secret's
       # value, which the name may. So the run's APK artifact is taken by pattern and found by the tag's version.
-      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: plumcast-*.apk
           merge-multiple: true
