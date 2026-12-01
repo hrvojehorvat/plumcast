@@ -20,7 +20,7 @@ import { StayDark } from '../ui/theme';
 import { colors } from '../ui/tokens';
 import { moveAcrossLines, type ButtonRect } from './barNav';
 import { addDigit, type PlayerKey } from './keys';
-import { ActionBar, ErrorCard, moveHighlight, playerStyles as styles, sleepAction, splitHighlight, statsActions, type Action } from './parts';
+import { ActionBar, ErrorCard, QualityBadge, moveHighlight, playerStyles as styles, sleepAction, splitHighlight, statsActions, useQuality, type Action } from './parts';
 import { ReplayPlayer } from './ReplayPlayer';
 import { VodPlayer } from './VodPlayer';
 import { livePlayer, liveSessionSnapshot, useLiveSession, useVodSession, vodKey, vodSessionSnapshot, type LiveSession } from './store';
@@ -283,6 +283,7 @@ function LivePlayer({ session }: { session: LiveSession }) {
     }
   };
   usePlayerKeys(onKey);
+  const { quality, onSize } = useQuality(`${url}#${live.attempt}`);
 
   const time = useTimeFormat();
 
@@ -295,6 +296,7 @@ function LivePlayer({ session }: { session: LiveSession }) {
           liveBuffer={reserve}
           liveDrops={live.drops}
           liveAccount={account}
+          onSize={onSize}
           style={StyleSheet.absoluteFill}
           onBandwidth={(bps) => recordSpeed(session.playlistId, bps)}
           onPlaying={() => {
@@ -336,6 +338,7 @@ function LivePlayer({ session }: { session: LiveSession }) {
               {channel.num !== null ? <Text weight="bold" size={22} color={colors.accentLight}>{channel.num}</Text> : null}
               {channel.logo ? <Image source={{ uri: channel.logo }} resizeMethod="resize" style={styles.logo} resizeMode="contain" /> : null}
               <Text weight="bold" size={22} numberOfLines={1} style={styles.flex}>{channel.name}</Text>
+              <QualityBadge quality={quality} />
               {channel.favorite ? <Icon name="star" size={20} color={colors.accentLight} filled /> : null}
             </View>
             {now ? (

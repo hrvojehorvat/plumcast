@@ -46,7 +46,7 @@ function liveBufferConfig(b: LiveBuffer): BufferConfig {
 const BANDWIDTH_SETTLE_MS = 5_000;
 
 /** Android / Fire TV playback through Media3 (ExoPlayer): HLS, MPEG-TS, MP4, MKV. */
-export function Video({ url, live = true, muted, paused, style, onPlaying, onBuffering, onError, onProgress, onEnd, startAt, seek, onDuration, onBandwidth, buffer, headStart, averageBps, liveBuffer, liveDrops, liveAccount }: VideoProps) {
+export function Video({ url, live = true, muted, paused, style, onPlaying, onBuffering, onError, onProgress, onEnd, startAt, seek, onDuration, onBandwidth, onSize, buffer, headStart, averageBps, liveBuffer, liveDrops, liveAccount }: VideoProps) {
   const ref = useRef<VideoRef>(null);
   const prefs = usePrefs();
   const { movieBuffer } = prefs;
@@ -87,19 +87,17 @@ export function Video({ url, live = true, muted, paused, style, onPlaying, onBuf
         progressUpdateInterval={500}
         reportBandwidth
         onLoad={(e) => {
-          if (playbackStats) {
-            const track = e.videoTracks.find((v) => v.selected) ?? e.videoTracks[0];
-            note({
-              width: e.naturalSize.width || track?.width || 0,
-              height: e.naturalSize.height || track?.height || 0,
-              codec: track?.codecs ?? '',
-              streamBps: track?.bitrate ?? 0,
-            });
-          }
+          const track = e.videoTracks.find((v) => v.selected) ?? e.videoTracks[0];
+          const width = e.naturalSize.width || track?.width || 0;
+          const height = e.naturalSize.height || track?.height || 0;
+          note({ width, height, codec: track?.codecs ?? '', streamBps: track?.bitrate ?? 0 });
+          onSize?.(width, height);
           if (e.duration > 0) onDuration?.(e.duration);
         }}
         onBandwidthUpdate={(e) => {
           note({ networkBps: e.bitrate });
+          // Each report carries the picture playing now: HLS may have switched quality since onLoad.
+          if (e.width && e.height) onSize?.(e.width, e.height);
           if (Date.now() - mountedAt >= BANDWIDTH_SETTLE_MS) onBandwidth?.(e.bitrate);
         }}
         onProgress={

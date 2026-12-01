@@ -27,6 +27,8 @@ export interface VideoProps {
   onDuration?: (seconds: number) => void;
   /** Measured download speed (bit/s), now and then while the stream loads (Android). Not in the first seconds. */
   onBandwidth?: (bps: number) => void;
+  /** The picture's size in pixels once known, and again when it changes (HLS quality switch). */
+  onSize?: (width: number, height: number) => void;
   /** Files: how far to load ahead (src/core/buffer.ts); fixed for the stream. Default Small. */
   buffer?: BufferLevel;
   /** Files: wait for HEAD_START_MS of video before playing (continuing on a slow connection). */

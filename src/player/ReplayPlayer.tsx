@@ -15,7 +15,7 @@ import { useQuery } from '../ui/useQuery';
 import { useTimeFormat } from '../ui/useTimeFormat';
 import type { ButtonRect } from './barNav';
 import type { PlayerKey } from './keys';
-import { ActionBar, ErrorCard, moveHighlight, moveVertical, playerStyles as styles, sleepAction, splitHighlight, statsActions, type Action } from './parts';
+import { ActionBar, ErrorCard, QualityBadge, moveHighlight, moveVertical, playerStyles as styles, sleepAction, splitHighlight, statsActions, useQuality, type Action } from './parts';
 import { clampSeek, seekStep } from './seek';
 import { livePlayer, type LiveSession, type Replay } from './store';
 import { usePlayerKeys } from './usePlayerKeys';
@@ -267,6 +267,7 @@ export function ReplayPlayer({ session, replay }: { session: LiveSession; replay
     }
   };
   usePlayerKeys(onKey);
+  const { quality, onSize } = useQuality(`${url}#${status.attempt}`);
 
   const length = programme.end - programme.start;
   const shown = target ?? position;
@@ -278,6 +279,7 @@ export function ReplayPlayer({ session, replay }: { session: LiveSession; replay
       {url && buffer && !failed && !status.ended ? (
         <Video
           key={`${url}#${status.attempt}`}
+          onSize={onSize}
           url={url}
           live={false}
           onBandwidth={(bps) => recordSpeed(session.playlistId, bps)}
@@ -365,6 +367,7 @@ export function ReplayPlayer({ session, replay }: { session: LiveSession; replay
                   <Text size={13} color={colors.textMuted}>{'  ·  '}{t('player.recordingFrom', { name: source.name })}</Text>
                 ) : null}
               </Text>
+              <QualityBadge quality={quality} />
             </View>
             <View style={styles.programme}>
               <Text weight="semibold" size={18} numberOfLines={1}>{programme.title}</Text>

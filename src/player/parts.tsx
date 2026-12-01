@@ -1,8 +1,10 @@
+import { useCallback, useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { getPrefs, setPrefs } from '../data/prefs';
 import { Icon, type IconName } from '../ui/Icon';
 import { Text } from '../ui/Text';
 import { colors, radius } from '../ui/tokens';
+import { qualityLabel, type QualityLabel } from '../core/quality';
 import type { SleepTimer } from '../core/sleepTimer';
 import { moveAcrossLines, type ButtonRect } from './barNav';
 import { sleepUi } from './sleep';
@@ -34,6 +36,32 @@ export function sleepAction(timer: SleepTimer | null, t: (key: 'sleep.button' | 
  * The row of buttons in the player panel. The remote moves `highlight`; touch and mouse press directly.
  * `onButtonLayout` reports where each button sits, for ▲▼ when the row wraps (see barNav.ts).
  */
+/**
+ * The playing picture's quality label for the info panel. Pass `onSize` to <Video>; the label belongs to
+ * `stream` (the player's URL + attempt), so a new channel or retry shows nothing until its size is known.
+ */
+export function useQuality(stream: string): { quality: QualityLabel | null; onSize: (width: number, height: number) => void } {
+  const [seen, setSeen] = useState<{ stream: string; label: QualityLabel | null } | null>(null);
+  const onSize = useCallback(
+    (width: number, height: number) => {
+      const label = qualityLabel(width, height);
+      setSeen((s) => (s?.stream === stream && s.label === label ? s : { stream, label }));
+    },
+    [stream],
+  );
+  return { quality: seen?.stream === stream ? seen.label : null, onSize };
+}
+
+/** "4K" / "FHD" / "HD" / "SD" next to the title; nothing while unknown. */
+export function QualityBadge({ quality }: { quality: QualityLabel | null }) {
+  if (!quality) return null;
+  return (
+    <View style={playerStyles.quality} accessibilityLabel={quality}>
+      <Text weight="semibold" size={12} color={colors.text}>{quality}</Text>
+    </View>
+  );
+}
+
 export function ActionBar({
   actions,
   highlight,
@@ -203,5 +231,6 @@ export const playerStyles = StyleSheet.create({
   actionFocused: { borderColor: colors.focusRing, backgroundColor: colors.accentSoft },
   cardActions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10, marginTop: 8 },
   cardPrimary: { backgroundColor: colors.accent },
+  quality: { paddingHorizontal: 7, paddingVertical: 2, borderRadius: radius.sm, borderWidth: 1, borderColor: colors.textMuted },
   badge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: radius.sm, backgroundColor: colors.accent },
 });
