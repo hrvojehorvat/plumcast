@@ -56,3 +56,30 @@ export function trackLabels(tracks: readonly MediaTrack[]): (string | null)[] {
     return n === 1 ? label : `${label} ${n}`;
   });
 }
+
+/** Subtitles chosen Off: remembered like a language. */
+export const SUBTITLES_OFF = 'off';
+
+/**
+ * The language to remember for a picked track ("deu" → "de"); null when the track names no language.
+ * Use it for prefs, then pickTrack() on the next stream.
+ */
+export function rememberedLanguage(track: MediaTrack | undefined): string | null {
+  return track ? languageCode(track.language) : null;
+}
+
+/** The first track in this language (any spelling of its code), or undefined when the stream has none. */
+export function pickTrack(tracks: readonly MediaTrack[], lang: string | null): number | undefined {
+  const want = languageCode(lang ?? undefined);
+  if (!want) return undefined;
+  return tracks.find((tr) => languageCode(tr.language) === want)?.index;
+}
+
+/**
+ * Which subtitle track a new stream starts with: none when the viewer chose Off (or never chose), else the
+ * remembered language's track, or none when the stream doesn't have it.
+ */
+export function startSubtitles(tracks: readonly MediaTrack[], lang: string | null): number | null {
+  if (!lang || lang === SUBTITLES_OFF) return null;
+  return pickTrack(tracks, lang) ?? null;
+}

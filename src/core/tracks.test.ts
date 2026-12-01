@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { languageCode, languageName, trackLabels } from './tracks';
+import { languageCode, languageName, pickTrack, rememberedLanguage, startSubtitles, SUBTITLES_OFF, trackLabels } from './tracks';
 
 describe('languageCode', () => {
   it('normalises two- and three-letter codes and regions', () => {
@@ -46,5 +46,33 @@ describe('trackLabels', () => {
 
   it('numbers repeated names', () => {
     expect(trackLabels([{ index: 0, language: 'en' }, { index: 1, language: 'eng' }, { index: 2, language: 'de' }])).toEqual(['English', 'English 2', 'Deutsch']);
+  });
+});
+
+describe('remembered languages', () => {
+  const tracks = [{ index: 3, language: 'eng' }, { index: 5, language: 'ger' }, { index: 7 }];
+
+  it('remembers a picked track by its language code', () => {
+    expect(rememberedLanguage({ index: 5, language: 'ger' })).toBe('de');
+    expect(rememberedLanguage({ index: 7 })).toBeNull();
+    expect(rememberedLanguage(undefined)).toBeNull();
+  });
+
+  it('finds the language in any spelling', () => {
+    expect(pickTrack(tracks, 'de')).toBe(5);
+    expect(pickTrack(tracks, 'deu')).toBe(5);
+    expect(pickTrack(tracks, 'en')).toBe(3);
+  });
+
+  it('leaves the default when the stream lacks the language or none is remembered', () => {
+    expect(pickTrack(tracks, 'hr')).toBeUndefined();
+    expect(pickTrack(tracks, null)).toBeUndefined();
+  });
+
+  it('starts subtitles only in the remembered language', () => {
+    expect(startSubtitles(tracks, 'de')).toBe(5);
+    expect(startSubtitles(tracks, 'hr')).toBeNull();
+    expect(startSubtitles(tracks, SUBTITLES_OFF)).toBeNull();
+    expect(startSubtitles(tracks, null)).toBeNull();
   });
 });

@@ -4,6 +4,7 @@ import { LANGS, type Lang } from '../core/i18n';
 import { DEFAULT_LIVE_DELAY, normalizeLive, type LiveDelay } from '../core/liveDelay';
 import { cleanCustom, DEFAULT_CUSTOM } from '../core/sleepTimer';
 import type { StreamFormat } from '../core/streams';
+import { languageCode, SUBTITLES_OFF } from '../core/tracks';
 import { getSetting, setSetting } from './db';
 
 /** App-wide preferences, stored in the settings table and kept in memory. */
@@ -34,10 +35,14 @@ export interface Prefs {
   sleepCustomMinutes: number;
   /** The sleep timer asked once whether it may turn the TV off (src/player/screenOff.ts); Settings can ask again. */
   sleepAdminAsked: boolean;
+  /** Player → Audio: the language picked last (a code like "de"); new streams start in it when they have it. Null = the stream's default. */
+  audioLang: string | null;
+  /** Player → Subtitles: the language picked last, or "off" (the default) (src/core/tracks.ts). */
+  subtitleLang: string;
 }
 
 export const EPG_OFFSET_LIMIT = 12;
-const DEFAULTS: Prefs = { epgOffsetHours: 0, clock24: true, lang: null, streamFormat: 'ts', liveDelay: DEFAULT_LIVE_DELAY, playbackStats: false, liveStats: false, movieBuffer: DEFAULT_BUFFER_CHOICE, guideAuto: true, updateCheck: true, appearance: 'dark', sleepCustomMinutes: DEFAULT_CUSTOM, sleepAdminAsked: false };
+const DEFAULTS: Prefs = { epgOffsetHours: 0, clock24: true, lang: null, streamFormat: 'ts', liveDelay: DEFAULT_LIVE_DELAY, playbackStats: false, liveStats: false, movieBuffer: DEFAULT_BUFFER_CHOICE, guideAuto: true, updateCheck: true, appearance: 'dark', sleepCustomMinutes: DEFAULT_CUSTOM, sleepAdminAsked: false, audioLang: null, subtitleLang: SUBTITLES_OFF };
 const KEY = 'prefs';
 
 let prefs: Prefs = DEFAULTS;
@@ -106,5 +111,7 @@ function sanitize(p: Prefs): Prefs {
     appearance: p.appearance === 'light' || p.appearance === 'device' ? p.appearance : 'dark',
     sleepCustomMinutes: cleanCustom(p.sleepCustomMinutes),
     sleepAdminAsked: p.sleepAdminAsked === true,
+    audioLang: languageCode(typeof p.audioLang === 'string' ? p.audioLang : undefined),
+    subtitleLang: (typeof p.subtitleLang === 'string' && p.subtitleLang !== SUBTITLES_OFF ? languageCode(p.subtitleLang) : null) ?? SUBTITLES_OFF,
   };
 }
