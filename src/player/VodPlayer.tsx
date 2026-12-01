@@ -19,6 +19,7 @@ import type { ButtonRect } from './barNav';
 import type { PlayerKey } from './keys';
 import { ActionBar, ErrorCard, QualityBadge, moveHighlight, moveVertical, playerStyles as styles, sleepAction, splitHighlight, statsActions, useQuality, type Action } from './parts';
 import { moviePlayer, type VodItem, type VodSession } from './store';
+import { useTrackChoice } from './trackChoice';
 import { usePlayerKeys } from './usePlayerKeys';
 import { useSleepTimer } from './sleep';
 import { averageBitrate } from '../core/netSpeed';
@@ -77,6 +78,7 @@ export function VodPlayer({ session }: { session: VodSession }) {
   const { lock, unlock } = useLockSpatialNavigation();
 
   const url = useQuery(playlist ? `${playlist.id}|${item.kind}|${id}` : null, () => itemUrl(playlist!, item));
+  const tracks = useTrackChoice(url ?? '');
 
   // The video's average bitrate, for Auto buffer: the provider's number, else file size ÷ length (one small
   // request, remembered), else none. Undefined while still finding out.
@@ -223,6 +225,7 @@ export function VodPlayer({ session }: { session: VodSession }) {
     { key: 'fwd', icon: 'forward', label: t('player.forward10'), run: () => jump(positionMs + TEN_MIN) },
     { key: 'start', icon: 'catchup', label: t('player.restart'), run: () => jump(0) },
     ...(next ? [{ key: 'nextEp', icon: 'next' as const, label: t('series.nextEpisode'), run: () => void playNext(session) }] : []),
+    ...tracks.actions,
     sleepAction(sleep, t),
     ...statsActions(playbackStats, t),
     close,
@@ -302,6 +305,9 @@ export function VodPlayer({ session }: { session: VodSession }) {
         <Video
           key={`${url}#${attempt.n}`}
           onSize={onSize}
+          onTracks={tracks.onTracks}
+          audioTrack={tracks.audioTrack}
+          textTrack={tracks.textTrack}
           url={url}
           live={false}
           paused={paused}
@@ -400,6 +406,7 @@ export function VodPlayer({ session }: { session: VodSession }) {
           </View>
         </View>
       ) : null}
+      {tracks.picker}
     </View>
   );
 }
