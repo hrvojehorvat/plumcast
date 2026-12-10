@@ -1,6 +1,6 @@
 import type { Programme } from './epg';
 import type { M3uCatchup } from './models';
-import { allowedFormat, type StreamFormat } from './streams';
+import type { StreamFormat } from './streams';
 import type { XtreamLogin } from './xtream';
 
 /** Catch-up (replays of past programmes): which programmes can be replayed and their stream URLs. */
@@ -151,16 +151,6 @@ export function xtreamCatchupUrl(login: XtreamLogin, streamId: string, start: nu
   const u = encodeURIComponent(login.username);
   const p = encodeURIComponent(login.password);
   return `${login.server}/timeshift/${u}/${p}/${minutesOf(start, end)}/${xcTime(zonedParts(start, timeZone))}/${encodeURIComponent(streamId)}.${format}`;
-}
-
-/**
- * Format of Xtream replay links. Android: `.ts`, read as one stream by Media3. Browser: HLS when the account allows
- * it (a VOD playlist of ~1 min pieces, loaded as needed). The `.ts` replay arrives far faster than real time and
- * the server ignores byte ranges, so once the browser's buffer was full mpegts.js resumed with a range request and
- * got the programme from its start again: the picture jumped back and the sound was gone (probe 2026-12-10).
- */
-export function replayFormat(web: boolean, allowed: readonly string[] | null | undefined): StreamFormat {
-  return web ? allowedFormat('m3u8', allowed) : 'ts';
 }
 
 // ---------------------------------------------------------------- M3U
