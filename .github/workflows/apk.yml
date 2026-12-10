@@ -1,9 +1,11 @@
 name: Plumcast APK
 
 # - Every push / pull request: typecheck, lint, tests.
-# - Tag `v1.2.3` (must equal app.json expo.version): signed APK (phones, Android TV, Fire TV;
-#   armeabi-v7a + arm64-v8a in one file) + GitHub Release. Needs the PLUMCAST_KEYSTORE_* secrets.
-# - Actions → Plumcast APK → Run workflow: same build, APK attached to the run (debug-signed without the secrets).
+# - Tag `v1.2.3` (must equal app.json expo.version): APK (phones, Android TV, Fire TV; armeabi-v7a + arm64-v8a
+#   in one file) built unsigned in `apk`, signed in `sign` (the only job with the PLUMCAST_KEYSTORE_* secrets),
+#   published by `release`.
+# - Actions → Plumcast APK → Run workflow: same build, signed APK attached to the run as `plumcast-apk`
+#   (a throwaway test key without the secrets).
 on:
   workflow_dispatch:
   pull_request:
@@ -37,6 +39,7 @@ jobs:
       - run: npm run lint
       - run: npm test
 
+  # Builds the APK unsigned. This job runs hundreds of npm/Gradle packages, so it never sees the signing key.
   apk:
     if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
     needs: check
@@ -44,7 +47,6 @@ jobs:
     timeout-minutes: 60
     env:
       CI: 1
-      HAS_KEYSTORE: ${{ secrets.PLUMCAST_KEYSTORE_BASE64 != '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -67,7 +69,6 @@ jobs:
         run: |
           version=$(node -p "require('./app.json').expo.version")
           [ "${GITHUB_REF_NAME#v}" = "$version" ] || { echo "::error::Tag $GITHUB_REF_NAME does not match app.json version $version"; exit 1; }
-          [ "$HAS_KEYSTORE" = true ] || { echo "::error::No release keystore (PLUMCAST_KEYSTORE_* secrets): releases are never signed with the debug key"; exit 1; }
 
       - name: Install
         run: npm ci
@@ -75,25 +76,13 @@ jobs:
       - name: Generate the Android project
         run: npx expo prebuild --platform android --no-install
 
-      - name: Use the release keystore
-        if: env.HAS_KEYSTORE == 'true'
-        env:
-          KEYSTORE_BASE64: ${{ secrets.PLUMCAST_KEYSTORE_BASE64 }}
+      - name: Build unsigned
         run: |
           test -f android/app/build.gradle || { echo "::error::android/app/build.gradle not found (template changed?)"; exit 1; }
-          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/plumcast.keystore"
           cat >> android/app/build.gradle <<'EOF'
 
           android {
-              signingConfigs {
-                  plumcast {
-                      storeFile file(System.getenv('PLUMCAST_KEYSTORE_PATH'))
-                      storePassword System.getenv('PLUMCAST_KEYSTORE_PASSWORD')
-                      keyAlias System.getenv('PLUMCAST_KEY_ALIAS')
-                      keyPassword System.getenv('PLUMCAST_KEY_PASSWORD')
-                  }
-              }
-              buildTypes.release.signingConfig(signingConfigs.plumcast)
+              buildTypes { release { signingConfig null } }
           }
           EOF
 
@@ -102,42 +91,82 @@ jobs:
         env:
           # Optional "someone else is watching" (src/live/accountBusy.ts): repository variable, off when unset.
           EXPO_PUBLIC_ACCOUNT_BUSY: ${{ vars.EXPO_PUBLIC_ACCOUNT_BUSY }}
-          PLUMCAST_KEYSTORE_PATH: ${{ runner.temp }}/plumcast.keystore
-          PLUMCAST_KEYSTORE_PASSWORD: ${{ secrets.PLUMCAST_KEYSTORE_PASSWORD }}
-          PLUMCAST_KEY_ALIAS: ${{ secrets.PLUMCAST_KEY_ALIAS }}
-          PLUMCAST_KEY_PASSWORD: ${{ secrets.PLUMCAST_KEY_PASSWORD }}
         run: ./gradlew assembleRelease --no-daemon
 
-      - name: Name the APK
-        id: apk
+      - name: Collect
         run: |
-          version=$(node -p "require('./app.json').expo.version")
-          name="plumcast-${version}.apk"
-          mv android/app/build/outputs/apk/release/app-release.apk "$name"
-          echo "name=$name" >> "$GITHUB_OUTPUT"
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "Built $name ($(du -h "$name" | cut -f1)), signed with $([ "$HAS_KEYSTORE" = true ] && echo 'the release keystore' || echo 'the debug key')" >> "$GITHUB_STEP_SUMMARY"
+          mkdir unsigned
+          mv android/app/build/outputs/apk/release/app-release-unsigned.apk unsigned/ || { ls -R android/app/build/outputs/apk; exit 1; }
+          node -p "require('./app.json').expo.version" > unsigned/version.txt
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ${{ steps.apk.outputs.name }}
-          path: ${{ steps.apk.outputs.name }}
+          name: unsigned
+          path: unsigned
+          if-no-files-found: error
+          retention-days: 1
+
+  # Signs the APK. The only job with the PLUMCAST_KEYSTORE_* secrets: no checkout, no npm, no repo code,
+  # only Android's own zipalign + apksigner from the runner's SDK.
+  sign:
+    needs: apk
+    runs-on: ubuntu-latest
+    env:
+      HAS_KEYSTORE: ${{ secrets.PLUMCAST_KEYSTORE_BASE64 != '' }}
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: unsigned
+          path: unsigned
+
+      - name: Sign
+        env:
+          KEYSTORE_BASE64: ${{ secrets.PLUMCAST_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.PLUMCAST_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.PLUMCAST_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.PLUMCAST_KEY_PASSWORD }}
+        run: |
+          tools="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          version=$(cat unsigned/version.txt)
+          name="plumcast-${version}.apk"
+          ks="$RUNNER_TEMP/plumcast.keystore"
+          if [ "$HAS_KEYSTORE" = true ]; then
+            echo "$KEYSTORE_BASE64" | base64 --decode > "$ks"
+            signer="the release keystore"
+          else
+            # Test builds without the secrets (never tags: the release job requires the keystore).
+            [ "${GITHUB_REF#refs/tags/}" = "$GITHUB_REF" ] || { echo "::error::No release keystore (PLUMCAST_KEYSTORE_* secrets): releases are never signed with a test key"; exit 1; }
+            KS_PASS=android KEY_PASS=android KEY_ALIAS=androiddebugkey
+            keytool -genkeypair -keystore "$ks" -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 30 -dname "CN=Plumcast test" >/dev/null
+            signer="a throwaway test key"
+          fi
+          "$tools/zipalign" -p -f 4 unsigned/app-release-unsigned.apk aligned.apk
+          "$tools/apksigner" sign --ks "$ks" --ks-pass env:KS_PASS --ks-key-alias "$KEY_ALIAS" --key-pass env:KEY_PASS --out "$name" aligned.apk
+          rm -f "$ks" aligned.apk
+          "$tools/apksigner" verify "$name"
+          # The certificate fingerprint is public: it must stay the same in every release.
+          "$tools/apksigner" verify --print-certs "$name" | grep -E "certificate (DN|SHA-256)" || true
+          echo "Built $name ($(du -h "$name" | cut -f1)), signed with $signer" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: plumcast-apk
+          path: plumcast-*.apk
           if-no-files-found: error
 
-  # Tags only: publish the APK built above. No checkout, no npm: only this job can write to the repo.
+  # Tags only: publish the signed APK. No checkout, no npm: only this job can write to the repo.
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: apk
+    needs: sign
     permissions:
       contents: write
     runs-on: ubuntu-latest
     steps:
       # The APK's name can't come as a job output: GitHub drops any output that contains part of a secret's
-      # value, which the name may. So the run's APK artifact is taken by pattern and found by the tag's version.
+      # value, which the name may. So the signed APK is found by the tag's version.
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
-          pattern: plumcast-*.apk
-          merge-multiple: true
+          name: plumcast-apk
           path: dist
 
       # plumcast.apk (fixed name) keeps github.com/hrvojehorvat/plumcast/releases/latest/download/plumcast.apk working for every version.
