@@ -15,6 +15,8 @@ import { setPlayerVideo } from './fullscreen';
 const CLEANUP = { autoCleanupSourceBuffer: true, autoCleanupMaxBackwardDuration: 3 * 60, autoCleanupMinBackwardDuration: 2 * 60 };
 /** hls.js: keep 30 s of watched video for small rewinds, drop the rest. */
 const HLS_BACK_BUFFER_S = 30;
+/** hls.js, replays: load this far ahead. Their pieces are ~1 min (~40 MB in HD), so the next one loads while one plays. */
+const HLS_FILE_AHEAD_S = 90;
 
 mpegts.LoggingControl.applyConfig({
   enableAll: false,
@@ -95,7 +97,7 @@ export function Video({ url, muted, fullscreenTarget, live = true, paused, style
               fragLoadPolicy: { default: { maxTimeToFirstByteMs: 10_000, maxLoadTimeMs: 20_000, timeoutRetry: retry, errorRetry: retry } },
               playlistLoadPolicy: { default: { maxTimeToFirstByteMs: 10_000, maxLoadTimeMs: 20_000, timeoutRetry: retry, errorRetry: retry } },
             }
-          : { lowLatencyMode: false, ignorePlaylistParsingErrors: true, backBufferLength: HLS_BACK_BUFFER_S },
+          : { lowLatencyMode: false, ignorePlaylistParsingErrors: true, backBufferLength: HLS_BACK_BUFFER_S, ...(live ? {} : { maxBufferLength: HLS_FILE_AHEAD_S }) },
       );
       // A decoding hiccup (a broken piece, an audio switch) is repaired in place, twice, before the stream
       // counts as failed; network errors already had their retries and go to the reconnect.
