@@ -58,6 +58,20 @@ export function replayReachedEnd(reached: number, programme: Pick<Programme, 'en
   return Math.min(programme.end, now) - reached <= REPLAY_END_MARGIN_MS;
 }
 
+/** A stream going back this far did it by itself: every jump the viewer makes opens a new stream. */
+const RESTART_JUMP_MS = 30_000;
+
+/**
+ * What a replay's position says, for streams that never report their end: Android's player can download
+ * the same link again from its start when the provider cuts it. `at` is the position now, `reached` the
+ * furthest one before it. 'restarted' = it started over before the programme's end.
+ */
+export function replayState(at: number, reached: number, programme: Pick<Programme, 'end'>, now: number): 'playing' | 'end' | 'restarted' {
+  if (at >= programme.end) return 'end';
+  if (reached - at <= RESTART_JUMP_MS) return 'playing';
+  return replayReachedEnd(reached, programme, now) ? 'end' : 'restarted';
+}
+
 /**
  * Catch-up plays on like TV: after a programme, the next one of the channel from its start. That is the next
  * recorded one, or the one on now (watched from its start). Null = nothing follows yet.
