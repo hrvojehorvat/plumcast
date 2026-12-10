@@ -1,0 +1,56 @@
+name: Plumcast Web
+
+# Builds the web app (Expo web) and uploads it to the Azure Static Web App behind app.plumcast.mrvoje.com
+# (the project page stays at plumcast.mrvoje.com, in the mrvoje repo). Typecheck, lint and tests run in "Plumcast APK" on the same push.
+# - Push to main: build + deploy. Run workflow: the same, from any branch (builds; deploys only on main).
+# - Repository variable WEB_PROXY_URL: the Cloudflare Worker address (public). Secret
+#   AZURE_STATIC_WEB_APPS_API_TOKEN: the deploy token; without it the deploy step is skipped.
+# The proxy address is also in public/staticwebapp.config.json (CSP); change both together.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: plumcast-web-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    env:
+      HAS_TOKEN: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN != '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Build the web app
+        run: npx expo export -p web
+        env:
+          EXPO_NO_DOTENV: '1'
+          EXPO_PUBLIC_WEB_PROXY_URL: ${{ vars.WEB_PROXY_URL }}
+          EXPO_PUBLIC_ACCOUNT_BUSY: ${{ vars.EXPO_PUBLIC_ACCOUNT_BUSY }}
+      - name: Check the build
+        run: |
+          test -n "$EXPO_PUBLIC_WEB_PROXY_URL" || { echo "::error::Set the repository variable WEB_PROXY_URL"; exit 1; }
+          test -f dist/index.html && test -f dist/staticwebapp.config.json
+        env:
+          EXPO_PUBLIC_WEB_PROXY_URL: ${{ vars.WEB_PROXY_URL }}
+
+      # Uploads the built dist/ folder; Azure builds nothing itself.
+      - uses: Azure/static-web-apps-deploy@1a947af9992250f3bc2e68ad0754c0b0c11566c9 # v1
+        if: env.HAS_TOKEN == 'true' && github.ref == 'refs/heads/main'
+        with:
+          azure_static_web_apps_api_token: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN }}
+          action: upload
+          app_location: dist
+          skip_app_build: true
+          skip_api_build: true
