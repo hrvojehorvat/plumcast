@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 import { View, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { SpatialNavigationScrollView, SpatialNavigationView } from 'react-tv-space-navigation';
+import { SpatialNavigationView } from 'react-tv-space-navigation';
+import { FocusScrollView } from './FocusScrollView';
 import { Text } from './Text';
 import { tv } from './tokens';
 import { useWideLayout } from './useWideLayout';
@@ -21,8 +22,7 @@ export function Screen({ title, aside, children }: { title: string; aside?: Reac
     </Text>
   );
   return (
-    <SpatialNavigationScrollView
-      useNativeScroll
+    <FocusScrollView
       offsetFromStart={120}
       style={styles.root}
       contentContainerStyle={wide ? styles.wide : { ...styles.narrow, paddingTop: insets.top + 16 }}
@@ -47,7 +47,7 @@ export function Screen({ title, aside, children }: { title: string; aside?: Reac
           </SpatialNavigationView>
         </SpatialNavigationView>
       )}
-    </SpatialNavigationScrollView>
+    </FocusScrollView>
   );
 }
 

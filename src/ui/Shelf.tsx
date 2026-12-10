@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { DefaultFocus, SpatialNavigationScrollView, SpatialNavigationView } from 'react-tv-space-navigation';
+import { DefaultFocus, SpatialNavigationView } from 'react-tv-space-navigation';
+import { FocusScrollView } from './FocusScrollView';
 import { Focusable } from './Focusable';
 import { Text } from './Text';
 import { useColors } from './theme';
@@ -41,7 +42,7 @@ export function Shelf<T>({
         {note ? <Text size={13} color={colors.textMuted}>{note}</Text> : null}
       </View>
       <View style={{ height: height + 8 }}>
-        <SpatialNavigationScrollView horizontal useNativeScroll offsetFromStart={40} style={styles.scroll}>
+        <FocusScrollView horizontal offsetFromStart={40} style={styles.scroll}>
           <SpatialNavigationView direction="horizontal" style={styles.row}>
             {items.map((item, i) => {
               const card = (
@@ -52,7 +53,7 @@ export function Shelf<T>({
               return i === 0 && defaultFocus ? <DefaultFocus key={keyOf(item)}>{card}</DefaultFocus> : card;
             })}
           </SpatialNavigationView>
-        </SpatialNavigationScrollView>
+        </FocusScrollView>
       </View>
     </View>
   );
