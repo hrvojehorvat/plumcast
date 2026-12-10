@@ -47,6 +47,8 @@ type ReportedTrack = { index: number; title?: string; language?: string; selecte
 const toTracks = (list: readonly ReportedTrack[] | undefined): MediaTrack[] =>
   (list ?? []).map((tr) => ({ index: tr.index, title: tr.title, language: tr.language, selected: tr.selected }));
 
+const LIBRARY_CONTROLS = { hideLiveBadge: true };
+
 /** Media3's first speed reports are its built-in guess, not a measurement: ignored for this long. */
 const BANDWIDTH_SETTLE_MS = 5_000;
 
@@ -96,6 +98,8 @@ export function Video({ url, live = true, muted, paused, style, onPlaying, onBuf
         bufferingStrategy={live ? undefined : BufferingStrategyType.DEPENDING_ON_MEMORY}
         style={StyleSheet.absoluteFill}
         resizeMode="contain"
+        // The library draws its own red LIVE label over the picture (even without controls), covering scores.
+        controlsStyles={LIBRARY_CONTROLS}
         muted={muted}
         paused={paused}
         progressUpdateInterval={500}
