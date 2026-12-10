@@ -10,6 +10,11 @@ import { useVideoOnScreen } from './videoActivity';
 
 // mpegts.js logs every parser hiccup with console.error, which the dev overlay pops up on
 // screen. Our own error handler below reports what matters (console.warn), so keep it quiet.
+/** mpegts.js: drop watched video older than 2-3 minutes (the browser refuses new video once its buffer is full). */
+const CLEANUP = { autoCleanupSourceBuffer: true, autoCleanupMaxBackwardDuration: 3 * 60, autoCleanupMinBackwardDuration: 2 * 60 };
+/** hls.js: keep 30 s of watched video for small rewinds, drop the rest. */
+const HLS_BACK_BUFFER_S = 30;
+
 mpegts.LoggingControl.applyConfig({
   enableAll: false,
   enableDebug: false,
@@ -46,7 +51,11 @@ export function Video({ url, muted, live = true, paused, style, onPlaying, onBuf
       // mpegts.js's chunked loading would get misaligned data. Seeking builds a new link instead.
       const player = mpegts.createPlayer(
         { type: 'mpegts', isLive: true, url: src },
-        live ? { enableStashBuffer: false, liveBufferLatencyChasing: true, lazyLoad: false } : { lazyLoad: false, liveBufferLatencyChasing: false },
+        // Live keeps an input reserve and plays on through short hiccups instead of chasing the live edge (that
+        // froze the picture at every gap). Both clean up watched video so long viewing can't fill the browser's buffer.
+        live
+          ? { enableStashBuffer: true, stashInitialSize: 384 * 1024, liveBufferLatencyChasing: false, lazyLoad: false, ...CLEANUP }
+          : { lazyLoad: false, liveBufferLatencyChasing: false, ...CLEANUP },
       );
       player.on(mpegts.Events.ERROR, (type: string, detail: string) => fail(`${type}: ${detail}`));
       // A live stream has no end: the server closing it (another device took the account's one
@@ -77,6 +86,7 @@ export function Video({ url, muted, live = true, paused, style, onPlaying, onBuf
           ? {
               lowLatencyMode: false,
               ignorePlaylistParsingErrors: true,
+              backBufferLength: HLS_BACK_BUFFER_S,
               liveSyncDuration: delay.targetOffsetMs / 1000,
               liveMaxLatencyDuration: delay.maxOffsetMs / 1000,
               maxLiveSyncPlaybackRate: 1.03,
@@ -84,10 +94,20 @@ export function Video({ url, muted, live = true, paused, style, onPlaying, onBuf
               fragLoadPolicy: { default: { maxTimeToFirstByteMs: 10_000, maxLoadTimeMs: 20_000, timeoutRetry: retry, errorRetry: retry } },
               playlistLoadPolicy: { default: { maxTimeToFirstByteMs: 10_000, maxLoadTimeMs: 20_000, timeoutRetry: retry, errorRetry: retry } },
             }
-          : { lowLatencyMode: false, ignorePlaylistParsingErrors: true },
+          : { lowLatencyMode: false, ignorePlaylistParsingErrors: true, backBufferLength: HLS_BACK_BUFFER_S },
       );
+      // A decoding hiccup (a broken piece, an audio switch) is repaired in place, twice, before the stream
+      // counts as failed; network errors already had their retries and go to the reconnect.
+      let mediaRecoveries = 0;
       hls.on(Hls.Events.ERROR, (_e, data) => {
         if (!data.fatal) return;
+        if (data.type === Hls.ErrorTypes.MEDIA_ERROR && mediaRecoveries < 2) {
+          mediaRecoveries++;
+          console.warn('[player] media error, recovering:', data.details);
+          if (mediaRecoveries === 2) hls.swapAudioCodec();
+          hls.recoverMediaError();
+          return;
+        }
         // The reason (e.g. "no EXTM3U delimiter") and what the server sent: the error alone says too little.
         const xhr = data.networkDetails instanceof XMLHttpRequest ? data.networkDetails : null;
         const body = xhr && typeof xhr.responseText === 'string' ? xhr.responseText.slice(0, 200) : '';
