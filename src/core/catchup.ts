@@ -1,5 +1,6 @@
 import type { Programme } from './epg';
 import type { M3uCatchup } from './models';
+import { allowedFormat, type StreamFormat } from './streams';
 import type { XtreamLogin } from './xtream';
 
 /** Catch-up (replays of past programmes): which programmes can be replayed and their stream URLs. */
@@ -143,13 +144,23 @@ const minutesOf = (start: number, end: number) => Math.max(1, Math.ceil((end - s
 // ---------------------------------------------------------------- Xtream
 
 /**
- * `/timeshift/USER/PASS/MINUTES/YYYY-MM-DD:HH-MM/ID.ts`. Xtream panels read the start in the
+ * `/timeshift/USER/PASS/MINUTES/YYYY-MM-DD:HH-MM/ID.ts` (or `.m3u8`). Xtream panels read the start in the
  * server's own time zone (`server_info.timezone`), so it is written in that zone.
  */
-export function xtreamCatchupUrl(login: XtreamLogin, streamId: string, start: number, end: number, timeZone: string | null): string {
+export function xtreamCatchupUrl(login: XtreamLogin, streamId: string, start: number, end: number, timeZone: string | null, format: StreamFormat = 'ts'): string {
   const u = encodeURIComponent(login.username);
   const p = encodeURIComponent(login.password);
-  return `${login.server}/timeshift/${u}/${p}/${minutesOf(start, end)}/${xcTime(zonedParts(start, timeZone))}/${encodeURIComponent(streamId)}.ts`;
+  return `${login.server}/timeshift/${u}/${p}/${minutesOf(start, end)}/${xcTime(zonedParts(start, timeZone))}/${encodeURIComponent(streamId)}.${format}`;
+}
+
+/**
+ * Format of Xtream replay links. Android: `.ts`, read as one stream by Media3. Browser: HLS when the account allows
+ * it (a VOD playlist of ~1 min pieces, loaded as needed). The `.ts` replay arrives far faster than real time and
+ * the server ignores byte ranges, so once the browser's buffer was full mpegts.js resumed with a range request and
+ * got the programme from its start again: the picture jumped back and the sound was gone (probe 2026-12-10).
+ */
+export function replayFormat(web: boolean, allowed: readonly string[] | null | undefined): StreamFormat {
+  return web ? allowedFormat('m3u8', allowed) : 'ts';
 }
 
 // ---------------------------------------------------------------- M3U
@@ -245,10 +256,11 @@ export function catchupUrl(
   start: number,
   end: number,
   now: number,
+  format: StreamFormat = 'ts',
 ): string | null {
   if (replayDays(channel) === 0) return null;
   if (channel.url) return m3uCatchupUrl(channel, start, end, now);
-  return login ? xtreamCatchupUrl(login, channel.id, start, end, timeZone) : null;
+  return login ? xtreamCatchupUrl(login, channel.id, start, end, timeZone, format) : null;
 }
 
 // ---------------------------------------------------------------- copies of a channel

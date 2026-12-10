@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canReplay, canRestart, catchupUrl, nextReplay, replayReachedEnd, replayState, channelTwinKey, replaySources, fillTemplate, m3uCatchupUrl, replayable, replayDays, xtreamCatchupUrl, zonedParts, DAY_MS, DEFAULT_ARCHIVE_DAYS } from './catchup';
+import { canReplay, canRestart, catchupUrl, nextReplay, replayReachedEnd, replayState, replayFormat, channelTwinKey, replaySources, fillTemplate, m3uCatchupUrl, replayable, replayDays, xtreamCatchupUrl, zonedParts, DAY_MS, DEFAULT_ARCHIVE_DAYS } from './catchup';
 import type { Programme } from './epg';
 
 const login = { server: 'http://tv.example:8080', username: 'me', password: 'p@ss' };
@@ -53,6 +53,16 @@ describe('Xtream timeshift links', () => {
   it('falls back to UTC without a (valid) time zone', () => {
     expect(xtreamCatchupUrl(login, '42', start, end, null)).toContain('/45/2026-11-18:19-15/42.ts');
     expect(xtreamCatchupUrl(login, '42', start, end, 'Not/AZone')).toContain('/2026-11-18:19-15/');
+  });
+
+  it('asks for HLS in the browser when the account allows it, .ts on Android', () => {
+    // The browser can't play the .ts replay through: it arrives faster than real time and byte ranges are ignored.
+    expect(replayFormat(true, ['m3u8', 'ts'])).toBe('m3u8');
+    expect(replayFormat(true, [])).toBe('m3u8');
+    expect(replayFormat(true, ['ts'])).toBe('ts');
+    expect(replayFormat(false, ['m3u8', 'ts'])).toBe('ts');
+    expect(xtreamCatchupUrl(login, '42', start, end, 'Europe/Paris', 'm3u8')).toBe('http://tv.example:8080/timeshift/me/p%40ss/45/2026-11-18:20-15/42.m3u8');
+    expect(catchupUrl(channel, login, 'Europe/Paris', start, end, now, 'm3u8')).toMatch(/\.m3u8$/);
   });
 
   it('formats zoned times across midnight', () => {
