@@ -1,5 +1,6 @@
 import { Platform } from 'react-native';
 import type { FetchLike } from '../core/http';
+import { ACCESS_CODE, proxiedUrl } from '../core/proxy';
 import { normalizeServer } from '../core/xtream';
 
 /**
@@ -20,15 +21,80 @@ const devOrigin = (() => {
   return server ? /^https?:\/\/[^/]+/i.exec(server)?.[0] ?? null : null;
 })();
 
-/** True when requests can't reach arbitrary servers (browser without CORS). */
-export const BROWSER_DEV = Platform.OS === 'web';
+/**
+ * The web app's proxy (proxy/worker.ts, spec .ai/specs/web-app.md): its address comes with the build
+ * (EXPO_PUBLIC_WEB_PROXY_URL, public), the access code is typed once and kept in this browser.
+ * Android never uses it: the app reads providers directly.
+ */
+export const WEB_PROXY = Platform.OS === 'web' ? (process.env.EXPO_PUBLIC_WEB_PROXY_URL ?? '').replace(/\/+$/, '') : '';
+const CODE_KEY = 'plumcast.proxyCode';
+/** Hosts that answer browsers themselves (the update check). */
+const DIRECT = /^https:\/\/(api\.)?github\.com\//i;
 
-/** In the browser, send requests for the .env.local server through the local dev proxy. */
-export function routeUrl(url: string): string {
-  if (Platform.OS === 'web' && devOrigin && url.toLowerCase().startsWith(devOrigin.toLowerCase())) {
-    return DEV_PROXY + url.slice(devOrigin.length);
+/** True in the browser without the web proxy: only the dev server from .env.local works (dev proxy). */
+export const BROWSER_DEV = Platform.OS === 'web' && !WEB_PROXY;
+
+let proxyCode: string | null = (() => {
+  if (!WEB_PROXY) return null;
+  try {
+    const saved = localStorage.getItem(CODE_KEY);
+    return saved && ACCESS_CODE.test(saved) ? saved : null;
+  } catch {
+    return null;
   }
+})();
+const codeListeners = new Set<() => void>();
+
+export const proxyAccess = {
+  /** The app needs a code before it can reach any provider. */
+  needsCode: () => !!WEB_PROXY && !proxyCode,
+  subscribe(listener: () => void) {
+    codeListeners.add(listener);
+    return () => void codeListeners.delete(listener);
+  },
+  /** Asks the proxy whether the code is right; saves it when it is. */
+  async tryCode(typed: string): Promise<'ok' | 'wrong' | 'offline'> {
+    const code = typed.trim();
+    if (!ACCESS_CODE.test(code)) return 'wrong';
+    try {
+      const res = await fetch(`${WEB_PROXY}/${code}/ping`);
+      if (res.status === 401) return 'wrong';
+      if (!res.ok) return 'offline';
+    } catch {
+      return 'offline';
+    }
+    setCode(code);
+    return 'ok';
+  },
+  /** The proxy refused the saved code (it was changed): ask again. */
+  forget: () => setCode(null),
+};
+
+function setCode(code: string | null) {
+  proxyCode = code;
+  try {
+    if (code) localStorage.setItem(CODE_KEY, code);
+    else localStorage.removeItem(CODE_KEY);
+  } catch {
+    // private mode without storage: the code lasts for this visit
+  }
+  codeListeners.forEach((l) => l());
+}
+
+/**
+ * In the browser, the address to load a provider URL from: the .env.local server through the local dev
+ * proxy, everything else through the web proxy. Android (and data:/blob: links) stay as they are.
+ */
+export function routeUrl(url: string): string {
+  if (Platform.OS !== 'web') return url;
+  if (devOrigin && url.toLowerCase().startsWith(devOrigin.toLowerCase())) return DEV_PROXY + url.slice(devOrigin.length);
+  if (WEB_PROXY && proxyCode && /^https?:\/\//i.test(url) && !DIRECT.test(url)) return proxiedUrl(WEB_PROXY, proxyCode, url);
   return url;
 }
 
-export const appFetch: FetchLike = (url, init) => fetch(routeUrl(url), init);
+export const appFetch: FetchLike = async (url, init) => {
+  const routed = routeUrl(url);
+  const res = await fetch(routed, init);
+  if (res.status === 401 && WEB_PROXY && routed.startsWith(WEB_PROXY)) proxyAccess.forget();
+  return res;
+};

@@ -4,6 +4,7 @@ import { Icon } from '../ui/Icon';
 import { Text } from '../ui/Text';
 import { radius } from '../ui/tokens';
 import { themed, useColors } from '../ui/theme';
+import { routeUrl } from '../data/net';
 
 /** Text under the poster: two lines of title, one of year / rating. */
 export const POSTER_TEXT = 46;
@@ -35,7 +36,7 @@ export const Poster = memo(function Poster({ title, subtitle, highlight, image, 
     <View style={{ width }}>
       <View style={[styles.frame, { height }, focused && styles.focused]}>
         {image && !broken ? (
-          <Image source={{ uri: image }} resizeMethod="resize" style={styles.image} resizeMode="cover" onError={() => setBroken(true)} />
+          <Image source={{ uri: routeUrl(image) }} resizeMethod="resize" style={styles.image} resizeMode="cover" onError={() => setBroken(true)} />
         ) : (
           <View style={styles.empty}>
             <Text weight="bold" size={28} color={colors.textFaint}>{title.slice(0, 1).toUpperCase()}</Text>

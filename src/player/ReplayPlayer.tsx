@@ -24,6 +24,7 @@ import { useSleepTimer } from './sleep';
 import { createStallWatch } from '../core/stallWatch';
 import { useBufferLevel } from './useBufferLevel';
 import { Video } from './Video';
+import { routeUrl } from '../data/net';
 
 const INFO_MS = 6000;
 const SEEK_COMMIT_MS = 1100;
@@ -378,7 +379,7 @@ export function ReplayPlayer({ session, replay }: { session: LiveSession; replay
               <View style={styles.badge}>
                 <Text weight="semibold" size={12} color="#ffffff">{t('player.replay').toUpperCase()}</Text>
               </View>
-              {channel.logo ? <Image source={{ uri: channel.logo }} resizeMethod="resize" style={styles.logo} resizeMode="contain" /> : null}
+              {channel.logo ? <Image source={{ uri: routeUrl(channel.logo) }} resizeMethod="resize" style={styles.logo} resizeMode="contain" /> : null}
               <Text weight="bold" size={20} numberOfLines={1} style={styles.flex}>
                 {channel.name}
                 {source && source.id !== channel.id ? (
