@@ -350,6 +350,7 @@ export const en = {
   'series.noEpisodes': "The provider lists no episodes for this series.",
   'series.episodesError': "The episodes couldn't be loaded. Try again later.",
   'series.season': "Season {n}",
+  'series.chooseSeason': "Choose a season",
   'series.specials': "Specials",
   'series.seasons': "{n} seasons",
   'series.oneSeason': "1 season",

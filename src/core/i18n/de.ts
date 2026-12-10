@@ -352,6 +352,7 @@ export const de: Messages = {
   'series.noEpisodes': "Der Anbieter listet keine Folgen für diese Serie.",
   'series.episodesError': "Die Folgen konnten nicht geladen werden. Versuche es später noch einmal.",
   'series.season': "Staffel {n}",
+  'series.chooseSeason': "Staffel wählen",
   'series.specials': "Specials",
   'series.seasons': "{n} Staffeln",
   'series.oneSeason': "1 Staffel",

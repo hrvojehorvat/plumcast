@@ -352,6 +352,7 @@ export const hr: Messages = {
   'series.noEpisodes': "Pružatelj ne navodi epizode za ovu seriju.",
   'series.episodesError': "Epizode se nisu mogle učitati. Pokušaj kasnije.",
   'series.season': "Sezona {n}",
+  'series.chooseSeason': "Odaberi sezonu",
   'series.specials': "Specijali",
   'series.seasons': "Sezona: {n}",
   'series.oneSeason': "1 sezona",
