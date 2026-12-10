@@ -7,6 +7,7 @@ import { routeUrl } from '../data/net';
 import { useLatest } from '../ui/useQuery';
 import type { VideoProps } from './types';
 import { useVideoOnScreen } from './videoActivity';
+import { setPlayerVideo } from './fullscreen';
 
 // mpegts.js logs every parser hiccup with console.error, which the dev overlay pops up on
 // screen. Our own error handler below reports what matters (console.warn), so keep it quiet.
@@ -28,7 +29,7 @@ mpegts.LoggingControl.applyConfig({
  * Browser playback (dev testing). MPEG-TS goes through mpegts.js, HLS through hls.js (or
  * natively in Safari); both feed a plain <video> via Media Source Extensions.
  */
-export function Video({ url, muted, live = true, paused, style, onPlaying, onBuffering, onError, onProgress, onEnd, startAt, seek, onDuration, onSize, liveBuffer }: VideoProps) {
+export function Video({ url, muted, fullscreenTarget, live = true, paused, style, onPlaying, onBuffering, onError, onProgress, onEnd, startAt, seek, onDuration, onSize, liveBuffer }: VideoProps) {
   const ref = useRef<HTMLVideoElement>(null);
   const callbacks = useLatest({ onPlaying, onBuffering, onError, onProgress, onEnd, onDuration, onSize });
   const pausedRef = useLatest(paused);
@@ -183,6 +184,21 @@ export function Video({ url, muted, live = true, paused, style, onPlaying, onBuf
   useEffect(() => {
     if (ref.current) ref.current.muted = !!muted;
   }, [muted]);
+
+  // iPhone: the player's picture can go into iOS's own player. Leaving it (Done / ✕) pauses the video: play on.
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || !fullscreenTarget) return;
+    setPlayerVideo(el);
+    const onEnd = () => {
+      if (!pausedRef.current) void el.play().catch(() => undefined);
+    };
+    el.addEventListener('webkitendfullscreen', onEnd);
+    return () => {
+      el.removeEventListener('webkitendfullscreen', onEnd);
+      setPlayerVideo(null);
+    };
+  }, [fullscreenTarget, pausedRef]);
 
   return (
     <View style={[{ backgroundColor: '#000', overflow: 'hidden' }, style]}>

@@ -21,7 +21,7 @@ import { colors } from '../ui/tokens';
 import { moveAcrossLines, type ButtonRect } from './barNav';
 import { exitFullscreen } from './fullscreen';
 import { addDigit, type PlayerKey } from './keys';
-import { ActionBar, ErrorCard, QualityBadge, moveHighlight, playerStyles as styles, sleepAction, splitHighlight, statsActions, useQuality, type Action } from './parts';
+import { ActionBar, ErrorCard, QualityBadge, fullscreenActions, moveHighlight, playerStyles as styles, sleepAction, splitHighlight, statsActions, useQuality, type Action } from './parts';
 import { ReplayPlayer } from './ReplayPlayer';
 import { VodPlayer } from './VodPlayer';
 import { livePlayer, liveSessionSnapshot, useLiveSession, useVodSession, vodKey, vodSessionSnapshot, type LiveSession } from './store';
@@ -194,6 +194,7 @@ function LivePlayer({ session }: { session: LiveSession }) {
     sleepAction(sleep, t),
     // Live stats come with the live delay: no delay (or no HLS link), no stats button.
     ...(reserve ? statsActions(liveStats, t, 'liveStats') : []),
+    ...fullscreenActions(t),
     { key: 'close', icon: 'close' as const, label: t('player.close'), run: livePlayer.close },
   ];
 
@@ -297,6 +298,7 @@ function LivePlayer({ session }: { session: LiveSession }) {
     <View style={styles.root}>
       {url && !failed ? (
         <Video
+          fullscreenTarget
           key={`${url}#${live.attempt}`}
           url={url}
           liveBuffer={reserve}

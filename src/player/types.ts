@@ -7,6 +7,8 @@ export interface VideoProps {
   /** Stream URL (already a playable link). Changing it starts the new stream. */
   url: string;
   muted?: boolean;
+  /** Web: the full-screen player's picture (not a preview); on iPhone it goes into iOS's own player (fullscreen.web.ts). */
+  fullscreenTarget?: boolean;
   /** Live streams keep up with the live edge; replays play like a file. Default true. */
   live?: boolean;
   paused?: boolean;

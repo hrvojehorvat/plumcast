@@ -15,7 +15,7 @@ import { useQuery } from '../ui/useQuery';
 import { useTimeFormat } from '../ui/useTimeFormat';
 import type { ButtonRect } from './barNav';
 import type { PlayerKey } from './keys';
-import { ActionBar, ErrorCard, QualityBadge, moveHighlight, moveVertical, playerStyles as styles, sleepAction, splitHighlight, statsActions, useQuality, type Action } from './parts';
+import { ActionBar, ErrorCard, QualityBadge, fullscreenActions, moveHighlight, moveVertical, playerStyles as styles, sleepAction, splitHighlight, statsActions, useQuality, type Action } from './parts';
 import { clampSeek, seekStep } from './seek';
 import { livePlayer, type LiveSession, type Replay } from './store';
 import { useTrackChoice } from './trackChoice';
@@ -209,6 +209,7 @@ export function ReplayPlayer({ session, replay }: { session: LiveSession; replay
     ...tracks.actions,
     sleepAction(sleep, t),
     ...statsActions(playbackStats, t),
+    ...fullscreenActions(t),
     { key: 'close', icon: 'close', label: t('player.close'), run: livePlayer.close },
   ];
 
@@ -303,6 +304,7 @@ export function ReplayPlayer({ session, replay }: { session: LiveSession; replay
     <View style={styles.root}>
       {url && buffer && !failed && !status.ended ? (
         <Video
+          fullscreenTarget
           key={`${url}#${status.attempt}`}
           onSize={onSize}
           onTracks={tracks.onTracks}

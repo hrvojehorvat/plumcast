@@ -17,7 +17,7 @@ import { colors } from '../ui/tokens';
 import { useLatest, useQuery } from '../ui/useQuery';
 import type { ButtonRect } from './barNav';
 import type { PlayerKey } from './keys';
-import { ActionBar, ErrorCard, QualityBadge, moveHighlight, moveVertical, playerStyles as styles, sleepAction, splitHighlight, statsActions, useQuality, type Action } from './parts';
+import { ActionBar, ErrorCard, QualityBadge, fullscreenActions, moveHighlight, moveVertical, playerStyles as styles, sleepAction, splitHighlight, statsActions, useQuality, type Action } from './parts';
 import { moviePlayer, type VodItem, type VodSession } from './store';
 import { useTrackChoice } from './trackChoice';
 import { usePlayerKeys } from './usePlayerKeys';
@@ -228,6 +228,7 @@ export function VodPlayer({ session }: { session: VodSession }) {
     ...tracks.actions,
     sleepAction(sleep, t),
     ...statsActions(playbackStats, t),
+    ...fullscreenActions(t),
     close,
   ];
   const card: Action[] = counting
@@ -303,6 +304,7 @@ export function VodPlayer({ session }: { session: VodSession }) {
     <View style={styles.root}>
       {url && buffer && !broken && !ended ? (
         <Video
+          fullscreenTarget
           key={`${url}#${attempt.n}`}
           onSize={onSize}
           onTracks={tracks.onTracks}

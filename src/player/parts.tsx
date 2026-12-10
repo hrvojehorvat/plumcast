@@ -7,6 +7,7 @@ import { colors, radius } from '../ui/tokens';
 import { qualityLabel, type QualityLabel } from '../core/quality';
 import type { SleepTimer } from '../core/sleepTimer';
 import { moveAcrossLines, type ButtonRect } from './barNav';
+import { showFullscreenButton, toggleFullscreen } from './fullscreen';
 import { sleepUi } from './sleep';
 
 export type Action = { key: string; icon: IconName; label: string; run: () => void; filled?: boolean };
@@ -30,6 +31,11 @@ export function statsActions(on: boolean, t: (key: 'player.showStats' | 'player.
 export function sleepAction(timer: SleepTimer | null, t: (key: 'sleep.button' | 'sleep.buttonOn', params?: Record<string, number>) => string): Action {
   const left = timer ? Math.max(1, Math.ceil((timer.endsAt - Date.now()) / 60_000)) : 0;
   return { key: 'sleep', icon: 'moon', filled: !!timer, label: timer ? t('sleep.buttonOn', { n: left }) : t('sleep.button'), run: () => sleepUi.open() };
+}
+
+/** iPhone in the browser only: put the picture into iOS's own full-screen player (src/player/fullscreen.web.ts). */
+export function fullscreenActions(t: (key: 'player.fullscreen') => string): Action[] {
+  return showFullscreenButton() ? [{ key: 'fullscreen', icon: 'fullscreen', label: t('player.fullscreen'), run: toggleFullscreen }] : [];
 }
 
 /**

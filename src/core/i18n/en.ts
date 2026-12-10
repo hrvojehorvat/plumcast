@@ -132,6 +132,7 @@ export const en = {
   'player.favorite': "Favorite",
   'player.unfavorite': "Remove favorite",
   'player.lastChannel': "Last channel",
+  'player.fullscreen': "Full screen",
   'player.channelUp': "Next channel",
   'player.channelDown': "Previous channel",
   'player.close': "Close",

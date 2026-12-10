@@ -134,6 +134,7 @@ export const de: Messages = {
   'player.favorite': "Favorit",
   'player.unfavorite': "Favorit entfernen",
   'player.lastChannel': "Letzter Sender",
+  'player.fullscreen': "Vollbild",
   'player.channelUp': "Nächster Sender",
   'player.channelDown': "Vorheriger Sender",
   'player.close': "Schließen",

@@ -134,6 +134,7 @@ export const hr: Messages = {
   'player.favorite': "Favorit",
   'player.unfavorite': "Ukloni favorit",
   'player.lastChannel': "Prethodni kanal",
+  'player.fullscreen': "Cijeli zaslon",
   'player.channelUp': "Sljedeći kanal",
   'player.channelDown': "Prethodni kanal u listi",
   'player.close': "Zatvori",

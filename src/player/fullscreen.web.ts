@@ -2,13 +2,17 @@
  * Real browser fullscreen while a player is open, like YouTube. The whole page goes fullscreen (the player is drawn
  * above it). Browsers allow this only right after a click or key press, so it is called when the player opens.
  * Esc leaves fullscreen first (the browser keeps that key), the next Esc closes the player; `f` switches it.
- * iPhone Safari has no page fullscreen: nothing happens there.
+ *
+ * iPhone (Safari and Chrome, both WebKit) has no page fullscreen: only a <video> can, in iOS's own player. There the
+ * player's picture goes into iOS's player instead (tried at open, again once the video has loaded), and the player gets
+ * a Full screen button for when that was refused or left. Added to the Home Screen the app already fills the screen.
  */
 type Doc = Document & { webkitFullscreenElement?: Element | null; webkitExitFullscreen?: () => Promise<void> | void };
 type El = HTMLElement & { webkitRequestFullscreen?: () => Promise<void> | void };
+type IosVideo = HTMLVideoElement & { webkitEnterFullscreen?: () => void; webkitExitFullscreen?: () => void; webkitDisplayingFullscreen?: boolean };
 
 const doc = () => (typeof document === 'undefined' ? null : (document as Doc));
-const isFullscreen = () => !!(doc()?.fullscreenElement ?? doc()?.webkitFullscreenElement);
+const isPageFullscreen = () => !!(doc()?.fullscreenElement ?? doc()?.webkitFullscreenElement);
 
 function quietly(run: () => Promise<void> | void) {
   try {
@@ -18,22 +22,79 @@ function quietly(run: () => Promise<void> | void) {
   }
 }
 
+const pageFullscreenSupported = () => {
+  const el = doc()?.documentElement as El | undefined;
+  return !!(el?.requestFullscreen || el?.webkitRequestFullscreen);
+};
+
+/** Opened from the Home Screen icon: no browser bars already. */
+const isHomeScreenApp = () =>
+  typeof window !== 'undefined' &&
+  ((navigator as Navigator & { standalone?: boolean }).standalone === true || window.matchMedia?.('(display-mode: standalone)').matches);
+
+/** iPhone in the browser: only the video itself can fill the screen. */
+const videoOnly = () =>
+  typeof HTMLVideoElement !== 'undefined' && !pageFullscreenSupported() && !isHomeScreenApp() && 'webkitEnterFullscreen' in HTMLVideoElement.prototype;
+
+// ---- iPhone: the player's <video> in iOS's player ----
+
+let playerVideo: IosVideo | null = null;
+/** A player just opened (or the button was pressed): put its video into iOS's player as soon as it can go. */
+let wantVideo = false;
+
+function tryVideo() {
+  const v = playerVideo;
+  if (!wantVideo || !v || v.webkitDisplayingFullscreen || !v.webkitEnterFullscreen) return;
+  try {
+    v.webkitEnterFullscreen();
+  } catch {
+    // Not loaded yet: tried again at 'loadedmetadata'.
+  }
+}
+
+const onBegin = () => {
+  wantVideo = false;
+};
+
+/** The full-screen player's <video> (not previews); null when it goes away. */
+export function setPlayerVideo(el: HTMLVideoElement | null) {
+  // A reconnect or the next stream replaces the <video>, which drops it out of iOS's player: the new one goes back in.
+  if (!el && playerVideo?.webkitDisplayingFullscreen) wantVideo = true;
+  playerVideo?.removeEventListener('webkitbeginfullscreen', onBegin);
+  playerVideo?.removeEventListener('loadedmetadata', tryVideo);
+  playerVideo = el as IosVideo | null;
+  if (!playerVideo || !videoOnly()) return;
+  playerVideo.addEventListener('webkitbeginfullscreen', onBegin);
+  playerVideo.addEventListener('loadedmetadata', tryVideo);
+  tryVideo();
+}
+
+/** iPhone in the browser: the players show a Full screen button. */
+export const showFullscreenButton = videoOnly;
+
 export function enterFullscreen() {
+  if (videoOnly()) {
+    wantVideo = true;
+    tryVideo();
+    return;
+  }
   const d = doc();
-  if (!d || isFullscreen()) return;
+  if (!d || isPageFullscreen()) return;
   const el = d.documentElement as El;
   if (el.requestFullscreen) quietly(() => el.requestFullscreen({ navigationUI: 'hide' }));
   else if (el.webkitRequestFullscreen) quietly(() => el.webkitRequestFullscreen!());
 }
 
 export function exitFullscreen() {
+  wantVideo = false;
+  if (playerVideo?.webkitDisplayingFullscreen && playerVideo.webkitExitFullscreen) quietly(() => playerVideo!.webkitExitFullscreen!());
   const d = doc();
-  if (!d || !isFullscreen()) return;
+  if (!d || !isPageFullscreen()) return;
   if (d.exitFullscreen) quietly(() => d.exitFullscreen());
   else if (d.webkitExitFullscreen) quietly(() => d.webkitExitFullscreen!());
 }
 
 export function toggleFullscreen() {
-  if (isFullscreen()) exitFullscreen();
+  if (isPageFullscreen() || playerVideo?.webkitDisplayingFullscreen) exitFullscreen();
   else enterFullscreen();
 }
