@@ -5,6 +5,7 @@ import { episodeLabel, type Episode, type Season } from '../core/series';
 import { splitTitle } from '../core/vod';
 import type { MovieItem } from '../data/movies';
 import type { SeriesItem } from '../data/series';
+import { enterFullscreen } from './fullscreen';
 
 /**
  * The full-screen live player. It is drawn above the whole app, so the screen that opened
@@ -41,6 +42,11 @@ const subscribe = (l: () => void) => {
 
 export const liveSessionSnapshot = () => session;
 
+/** A player opening while none is open goes fullscreen in the browser (zapping or the next episode keeps the user's choice). */
+const fullscreenOnFreshOpen = () => {
+  if (!session && !vodSession) enterFullscreen();
+};
+
 export function useLiveSession(): LiveSession | null {
   return useSyncExternalStore(subscribe, () => session, () => session);
 }
@@ -50,11 +56,13 @@ let lastWatched: Channel | null = null;
 
 export const livePlayer = {
   open(playlistId: number, list: Channel[], channel: Channel) {
+    fullscreenOnFreshOpen();
     setMovie(null);
     set({ playlistId, list, current: channel, previous: lastWatched && lastWatched.id !== channel.id ? lastWatched : null, replay: null });
   },
   /** Plays a programme from the archive, from its start or from `from`. */
   openReplay(playlistId: number, list: Channel[], channel: Channel, programme: Programme, from = programme.start) {
+    fullscreenOnFreshOpen();
     setMovie(null);
     const previous = session?.previous ?? (lastWatched && lastWatched.id !== channel.id ? lastWatched : null);
     set({ playlistId, list, current: channel, previous, replay: { programme, from } });
@@ -140,10 +148,12 @@ export function episodeTitleLine(series: Pick<SeriesItem, 'name'>, episode: Epis
 
 export const moviePlayer = {
   open(playlistId: number, movie: MovieItem, title: string, startMs = 0) {
+    fullscreenOnFreshOpen();
     livePlayer.close();
     setMovie({ playlistId, item: { kind: 'movie', movie }, title, startMs });
   },
   openEpisode(playlistId: number, series: SeriesItem, seasons: Season[], episode: Episode, startMs = 0) {
+    fullscreenOnFreshOpen();
     livePlayer.close();
     setMovie({ playlistId, item: { kind: 'episode', series, seasons, episode }, title: episodeTitleLine(series, episode), startMs });
   },

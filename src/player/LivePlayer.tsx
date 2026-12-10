@@ -19,6 +19,7 @@ import { Text } from '../ui/Text';
 import { StayDark } from '../ui/theme';
 import { colors } from '../ui/tokens';
 import { moveAcrossLines, type ButtonRect } from './barNav';
+import { exitFullscreen } from './fullscreen';
 import { addDigit, type PlayerKey } from './keys';
 import { ActionBar, ErrorCard, QualityBadge, moveHighlight, playerStyles as styles, sleepAction, splitHighlight, statsActions, useQuality, type Action } from './parts';
 import { ReplayPlayer } from './ReplayPlayer';
@@ -48,6 +49,7 @@ export function LivePlayerHost() {
       if (liveSessionSnapshot() || vodSessionSnapshot()) return;
       sleepTimer.clear();
       sleepUi.close();
+      exitFullscreen();
     }, 0);
     return () => clearTimeout(id);
   }, [open]);
