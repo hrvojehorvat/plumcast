@@ -22,6 +22,7 @@ export const ICONS = {
   alert: 'M12 3 2 21h20zM12 10v5M12 18h.01',
   stop: 'M6 6h12v12H6z',
   chevron: 'M9 6l6 6-6 6',
+  chevronDown: 'M6 9l6 6 6-6',
   back: 'M15 6l-6 6 6 6',
   star: 'M12 3l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3l-5.6 2.9 1.1-6.2L3 9.6l6.2-.9z',
   undo: 'M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3',

@@ -2,7 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { BackHandler, Image, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { SpatialNavigationScrollView, SpatialNavigationView, SpatialNavigationVirtualizedList, type SpatialNavigationNodeRef } from 'react-tv-space-navigation';
+import { SpatialNavigationView, SpatialNavigationVirtualizedList, type SpatialNavigationNodeRef } from 'react-tv-space-navigation';
 import { Poster, yearAndRating } from '../../catalog/Poster';
 import { allEpisodes, episodeLabel, nextEpisode, pickEpisode, type Episode, type EpisodeProgress, type Season } from '../../core/series';
 import { formatClock, resumeAt, youtubeUrl } from '../../core/vod';
@@ -17,8 +17,8 @@ import { Button } from '../../ui/Button';
 import { Focusable } from '../../ui/Focusable';
 import { useI18n } from '../../ui/i18n';
 import { Icon } from '../../ui/Icon';
+import { PickerDialog } from '../../ui/PickerDialog';
 import { Text } from '../../ui/Text';
-import { radius } from '../../ui/tokens';
 import { useQuery } from '../../ui/useQuery';
 import { useWideLayout } from '../../ui/useWideLayout';
 import { themed, useColors } from '../../ui/theme';
@@ -96,6 +96,7 @@ function Details({ playlist, series, wide, topInset }: { playlist: Playlist; ser
   const pick = pickEpisode(seasons, series.progress?.episodeId ?? null, progress);
   const [chosenSeason, setChosenSeason] = useState<number | null>(null);
   const season = seasons.find((s) => s.number === chosenSeason) ?? seasons.find((s) => s.number === pick?.episode.season) ?? seasons[0] ?? null;
+  const [picking, setPicking] = useState(false);
   const [trailerFailed, setTrailerFailed] = useState(false);
   const [listWidth, setListWidth] = useState(0);
 
@@ -179,6 +180,20 @@ function Details({ playlist, series, wide, topInset }: { playlist: Playlist; ser
     </>
   ) : null;
 
+  const seasonSelect = <SeasonSelect seasons={seasons} selected={season} onOpen={() => setPicking(true)} />;
+  const seasonDialog = picking ? (
+    <PickerDialog
+      title={t('series.chooseSeason')}
+      options={seasons.map((s) => ({ id: String(s.number), label: seasonName(t, s), detail: t('series.episodes', { n: s.episodes.length }) }))}
+      value={season ? String(season.number) : null}
+      onPick={(picked) => {
+        setChosenSeason(Number(picked));
+        setPicking(false);
+      }}
+      onClose={() => setPicking(false)}
+    />
+  ) : null;
+
   if (wide) {
     return (
       <View style={styles.root}>
@@ -212,7 +227,7 @@ function Details({ playlist, series, wide, topInset }: { playlist: Playlist; ser
               </Text>
             ) : (
               <>
-                <SeasonChips seasons={seasons} selected={season?.number ?? null} onSelect={setChosenSeason} wide />
+                {seasonSelect}
                 <View style={styles.listFill} onLayout={(e) => setListWidth(e.nativeEvent.layout.width)}>
                   {season && listWidth ? (
                     <SpatialNavigationVirtualizedList
@@ -230,6 +245,7 @@ function Details({ playlist, series, wide, topInset }: { playlist: Playlist; ser
             )}
           </SpatialNavigationView>
         </SpatialNavigationView>
+        {seasonDialog}
       </View>
     );
   }
@@ -263,7 +279,7 @@ function Details({ playlist, series, wide, topInset }: { playlist: Playlist; ser
             </Text>
           ) : (
             <>
-              <SeasonChips seasons={seasons} selected={season?.number ?? null} onSelect={setChosenSeason} wide={false} />
+              {seasonSelect}
               {season?.episodes.map((e) => (
                 <View key={e.id} style={styles.phoneEpisode}>
                   <Pressable style={styles.flex} onPress={() => playEpisode(e)} accessibilityLabel={e.title ?? t('series.episode', { n: e.number })}>
@@ -276,6 +292,7 @@ function Details({ playlist, series, wide, topInset }: { playlist: Playlist; ser
           )}
         </ScrollView>
       </View>
+      {seasonDialog}
     </View>
   );
 }
@@ -284,56 +301,23 @@ function seasonName(t: ReturnType<typeof useI18n>['t'], season: Season) {
   return season.number === 0 ? t('series.specials') : t('series.season', { n: season.number });
 }
 
-/** Season tabs. On TV the season switches as the focus moves over it. */
-function SeasonChips({ seasons, selected, onSelect, wide }: { seasons: readonly Season[]; selected: number | null; onSelect: (n: number) => void; wide: boolean }) {
-  const colors = useColors();
+/** The season shown, and a button to choose another from a list (works for any number of seasons). */
+function SeasonSelect({ seasons, selected, onOpen }: { seasons: readonly Season[]; selected: Season | null; onOpen: () => void }) {
   const styles = useStyles();
   const { t } = useI18n();
+  if (!selected) return null;
+  const label = `${seasonName(t, selected)} · ${t('series.episodes', { n: selected.episodes.length })}`;
   if (seasons.length < 2) {
-    const only = seasons[0];
-    return only ? (
-      <Text weight="semibold" size={17} style={styles.seasonTitle}>
-        {seasonName(t, only)} · {t('series.episodes', { n: only.episodes.length })}
-      </Text>
-    ) : null;
-  }
-  if (!wide) {
     return (
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipsScroll} contentContainerStyle={styles.chips}>
-        {seasons.map((s) => {
-          const on = s.number === selected;
-          return (
-            <Pressable key={s.number} onPress={() => onSelect(s.number)} style={[styles.chip, on && styles.chipOn]}>
-              <Text weight={on ? 'semibold' : 'medium'} size={14} color={on ? colors.text : colors.textSoft}>
-                {seasonName(t, s)}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </ScrollView>
+      <Text weight="semibold" size={17} style={styles.seasonTitle}>
+        {label}
+      </Text>
     );
   }
   return (
-    <View style={styles.chipsBox}>
-      <SpatialNavigationScrollView horizontal offsetFromStart={60} style={styles.chipsScroll}>
-        <SpatialNavigationView direction="horizontal" style={styles.chips}>
-          {seasons.map((s) => {
-            const on = s.number === selected;
-            return (
-              <Focusable key={s.number} accessibilityLabel={seasonName(t, s)} onFocus={() => onSelect(s.number)} onSelect={() => onSelect(s.number)}>
-                {({ isFocused }) => (
-                  <View style={[styles.chip, on && styles.chipOn, isFocused && styles.chipFocused]}>
-                    <Text weight={on ? 'semibold' : 'medium'} size={14} color={on || isFocused ? colors.text : colors.textSoft}>
-                      {seasonName(t, s)}
-                    </Text>
-                  </View>
-                )}
-              </Focusable>
-            );
-          })}
-        </SpatialNavigationView>
-      </SpatialNavigationScrollView>
-    </View>
+    <SpatialNavigationView direction="horizontal" style={styles.seasonRow}>
+      <Button icon="chevronDown" label={label} onPress={onOpen} />
+    </SpatialNavigationView>
   );
 }
 
@@ -411,20 +395,7 @@ const useStyles = themed((colors) => ({
   state: { lineHeight: 20, maxWidth: 420 },
   listFill: { flex: 1, minHeight: 0, overflow: 'hidden' },
   seasonTitle: { height: 40, lineHeight: 40 },
-  chipsScroll: { flexGrow: 0, flexShrink: 0 },
-  chipsBox: { height: 42 },
-  chips: { flexDirection: 'row', gap: 8, paddingVertical: 2 },
-  chip: {
-    height: 38,
-    paddingHorizontal: 16,
-    justifyContent: 'center',
-    borderRadius: radius.pill,
-    backgroundColor: colors.glassStrong,
-    borderWidth: 2,
-    borderColor: 'transparent',
-  },
-  chipOn: { backgroundColor: colors.accent },
-  chipFocused: { borderColor: colors.focusRing },
+  seasonRow: { flexDirection: 'row' },
   episodeLine: {
     height: EPISODE_ROW,
     flexDirection: 'row',
