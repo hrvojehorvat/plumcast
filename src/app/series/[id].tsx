@@ -22,6 +22,7 @@ import { Text } from '../../ui/Text';
 import { useQuery } from '../../ui/useQuery';
 import { useWideLayout } from '../../ui/useWideLayout';
 import { themed, useColors } from '../../ui/theme';
+import { routeUrl } from '../../data/net';
 
 const leave = () => (router.canGoBack() ? router.back() : router.navigate('/series'));
 const NO_PROGRESS: ReadonlyMap<string, EpisodeProgress> = new Map();
@@ -175,7 +176,7 @@ function Details({ playlist, series, wide, topInset }: { playlist: Playlist; ser
 
   const background = backdrop ? (
     <>
-      <Image source={{ uri: backdrop }} resizeMethod="resize" style={StyleSheet.absoluteFill} resizeMode="cover" blurRadius={wide ? 0 : 8} />
+      <Image source={{ uri: routeUrl(backdrop) }} resizeMethod="resize" style={StyleSheet.absoluteFill} resizeMode="cover" blurRadius={wide ? 0 : 8} />
       <View style={[StyleSheet.absoluteFill, styles.shade]} />
     </>
   ) : null;

@@ -30,6 +30,7 @@ import { sleepTimer, sleepUi, useSleepTimer } from './sleep';
 import { SleepHost } from './SleepHost';
 import { useLiveReconnect } from './useLiveReconnect';
 import { Video } from './Video';
+import { routeUrl } from '../data/net';
 
 const INFO_MS = 6000;
 const DIGIT_MS = 1500;
@@ -342,7 +343,7 @@ function LivePlayer({ session }: { session: LiveSession }) {
           <View style={styles.panelInner}>
             <View style={styles.channelLine}>
               {channel.num !== null ? <Text weight="bold" size={22} color={colors.accentLight}>{channel.num}</Text> : null}
-              {channel.logo ? <Image source={{ uri: channel.logo }} resizeMethod="resize" style={styles.logo} resizeMode="contain" /> : null}
+              {channel.logo ? <Image source={{ uri: routeUrl(channel.logo) }} resizeMethod="resize" style={styles.logo} resizeMode="contain" /> : null}
               <Text weight="bold" size={22} numberOfLines={1} style={styles.flex}>{channel.name}</Text>
               <QualityBadge quality={quality} />
               {channel.favorite ? <Icon name="star" size={20} color={colors.accentLight} filled /> : null}

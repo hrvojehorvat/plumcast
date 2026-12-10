@@ -7,6 +7,7 @@ import { Icon } from '../ui/Icon';
 import { Text } from '../ui/Text';
 import { radius } from '../ui/tokens';
 import { themed, useColors } from '../ui/theme';
+import { routeUrl } from '../data/net';
 
 export const EPISODE_ROW = 104;
 
@@ -47,7 +48,7 @@ export const EpisodeRow = memo(function EpisodeRow({
     <View style={[styles.row, focused && styles.focused]}>
       <View style={[styles.thumb, { width: thumbWidth, height: Math.round((thumbWidth * 9) / 16) }]}>
         {episode.image && !broken ? (
-          <Image source={{ uri: episode.image }} resizeMethod="resize" style={styles.image} resizeMode="cover" onError={() => setBroken(true)} />
+          <Image source={{ uri: routeUrl(episode.image) }} resizeMethod="resize" style={styles.image} resizeMode="cover" onError={() => setBroken(true)} />
         ) : (
           <Text weight="bold" size={20} color={colors.textFaint}>{episode.number}</Text>
         )}

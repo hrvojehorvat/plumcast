@@ -24,6 +24,7 @@ import { TabBar } from '../ui/TabBar';
 import { useLatest } from '../ui/useQuery';
 import { useWideLayout } from '../ui/useWideLayout';
 import { PlumHost, PlumPhoneButton } from '../voice/PlumHost';
+import { ProxyCodeScreen, useNeedsProxyCode } from '../ui/ProxyCodeScreen';
 import { themed, useIsLight } from '../ui/theme';
 
 configureRemote();
@@ -33,12 +34,13 @@ export default function RootLayout() {
   const light = useIsLight();
   const styles = useStyles();
   const [fontsLoaded] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold });
+  const needsCode = useNeedsProxyCode();
 
   return (
     <SafeAreaProvider>
       <I18nProvider>
         <StatusBar style={light ? 'dark' : 'light'} />
-        <View style={styles.root}>{fontsLoaded ? <Shell /> : null}</View>
+        <View style={styles.root}>{fontsLoaded ? needsCode ? <ProxyCodeScreen /> : <Shell /> : null}</View>
       </I18nProvider>
     </SafeAreaProvider>
   );

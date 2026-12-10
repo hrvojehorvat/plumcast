@@ -18,6 +18,7 @@ import { Text } from '../../ui/Text';
 import { useQuery } from '../../ui/useQuery';
 import { useWideLayout } from '../../ui/useWideLayout';
 import { themed, useColors } from '../../ui/theme';
+import { routeUrl } from '../../data/net';
 
 const leave = () => (router.canGoBack() ? router.back() : router.navigate('/movies'));
 
@@ -178,7 +179,7 @@ function Details({ playlist, movie, wide, topInset }: { playlist: Playlist; movi
     <View style={styles.root}>
       {backdrop ? (
         <>
-          <Image source={{ uri: backdrop }} resizeMethod="resize" style={StyleSheet.absoluteFill} resizeMode="cover" blurRadius={wide ? 0 : 8} />
+          <Image source={{ uri: routeUrl(backdrop) }} resizeMethod="resize" style={StyleSheet.absoluteFill} resizeMode="cover" blurRadius={wide ? 0 : 8} />
           <View style={[StyleSheet.absoluteFill, styles.shade]} />
         </>
       ) : null}

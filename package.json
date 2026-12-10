@@ -48,7 +48,7 @@
     "android": "expo run:android",
     "proxy": "node --env-file-if-exists=.env.local dev/proxy.mjs",
     "test": "vitest run",
-    "lint": "oxlint src dev",
+    "lint": "oxlint src dev proxy",
     "typecheck": "tsc --noEmit",
     "demo": "node dev/demo-server.mjs"
   },

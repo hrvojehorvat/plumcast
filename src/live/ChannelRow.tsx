@@ -8,6 +8,7 @@ import { Icon } from '../ui/Icon';
 import { Text } from '../ui/Text';
 import { radius } from '../ui/tokens';
 import { themed, useColors } from '../ui/theme';
+import { routeUrl } from '../data/net';
 
 export const ROW_HEIGHT = 50;
 export const ROW_GAP = 6;
@@ -19,7 +20,7 @@ export function ChannelLogo({ channel, width = 44, height = 30 }: { channel: Cha
   return (
     <View style={[styles.logoBox, { width, height }]}>
       {channel.logo ? (
-        <Image source={{ uri: channel.logo }} resizeMethod="resize" style={{ width: width - 8, height: height - 8 }} resizeMode="contain" />
+        <Image source={{ uri: routeUrl(channel.logo) }} resizeMethod="resize" style={{ width: width - 8, height: height - 8 }} resizeMode="contain" />
       ) : (
         <Text weight="bold" size={14} color={colors.textMuted}>{channel.name.slice(0, 1).toUpperCase()}</Text>
       )}

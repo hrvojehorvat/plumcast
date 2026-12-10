@@ -1,0 +1,13 @@
+# Plumcast web proxy (Cloudflare Worker). Deployed by hand from this folder; see worker.ts.
+name = "plumcast-proxy"
+main = "worker.ts"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[vars]
+# Web app origins allowed to call the proxy (localhost is always allowed for development).
+ALLOWED_ORIGINS = "https://app.plumcast.mrvoje.com"
+
+# No request logs: URLs carry the provider login.
+[observability]
+enabled = false

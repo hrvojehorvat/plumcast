@@ -1,7 +1,8 @@
 import { useSyncExternalStore } from 'react';
+import { Platform } from 'react-native';
 import { DEFAULT_BUFFER_CHOICE, isBufferChoice, type BufferChoice } from '../core/buffer';
 import { LANGS, type Lang } from '../core/i18n';
-import { DEFAULT_LIVE_DELAY, normalizeLive, type LiveDelay } from '../core/liveDelay';
+import { DEFAULT_LIVE_DELAY, normalizeLive, prefsForDelay, type LiveDelay } from '../core/liveDelay';
 import { cleanCustom, DEFAULT_CUSTOM } from '../core/sleepTimer';
 import type { StreamFormat } from '../core/streams';
 import { languageCode, SUBTITLES_OFF } from '../core/tracks';
@@ -42,7 +43,12 @@ export interface Prefs {
 }
 
 export const EPG_OFFSET_LIMIT = 12;
-const DEFAULTS: Prefs = { epgOffsetHours: 0, clock24: true, lang: null, streamFormat: 'ts', liveDelay: DEFAULT_LIVE_DELAY, playbackStats: false, liveStats: false, movieBuffer: DEFAULT_BUFFER_CHOICE, guideAuto: true, updateCheck: true, appearance: 'dark', sleepCustomMinutes: DEFAULT_CUSTOM, sleepAdminAsked: false, audioLang: null, subtitleLang: SUBTITLES_OFF };
+/**
+ * Live default: Android plays MPEG-TS right at live. In the browser short network hiccups froze or dropped
+ * live TV, so the web starts on HLS 30 s behind live (Medium), which covers them. Saved choices stay.
+ */
+const LIVE_DEFAULT = prefsForDelay(Platform.OS === 'web' ? 'medium' : DEFAULT_LIVE_DELAY);
+const DEFAULTS: Prefs = { epgOffsetHours: 0, clock24: true, lang: null, ...LIVE_DEFAULT, playbackStats: false, liveStats: false, movieBuffer: DEFAULT_BUFFER_CHOICE, guideAuto: true, updateCheck: true, appearance: 'dark', sleepCustomMinutes: DEFAULT_CUSTOM, sleepAdminAsked: false, audioLang: null, subtitleLang: SUBTITLES_OFF };
 const KEY = 'prefs';
 
 let prefs: Prefs = DEFAULTS;
