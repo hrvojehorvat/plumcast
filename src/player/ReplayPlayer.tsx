@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useLockSpatialNavigation } from 'react-tv-space-navigation';
 import { formatDay } from '../core/format';
-import { nextReplay, replayReachedEnd } from '../core/catchup';
+import { nextReplay, replayReachedEnd, replayState } from '../core/catchup';
 import { findReplay, useArchive } from '../data/catchup';
 import { useNow, useNowNext } from '../data/epg';
 import { usePlaylists } from '../data/store';
@@ -178,6 +178,27 @@ export function ReplayPlayer({ session, replay }: { session: LiveSession; replay
     }
   };
 
+  // The end: on to the next programme like TV, or live once the replay caught up with now. Once per stream:
+  // the end can show in the position and then be reported too.
+  const finished = useRef<string | null>(null);
+  const finish = () => {
+    const stream = `${url}#${status.attempt}`;
+    if (finished.current === stream) return;
+    finished.current = stream;
+    const now = Date.now();
+    const next = nextReplay(channel, programme, archive ?? [], onNow, now);
+    if (next) {
+      livePlayer.openReplay(session.playlistId, session.list, channel, next);
+      return;
+    }
+    if (programme.end > now) {
+      livePlayer.goLive();
+      return;
+    }
+    update({ ended: true, playing: false });
+    showOverlay();
+  };
+
   const actions: Action[] = [
     { key: 'pause', icon: paused || status.ended ? 'play' : 'pause', label: t(paused || status.ended ? 'player.play' : 'player.pause'), run: togglePause },
     { key: 'back', icon: 'rewind', label: t('player.back10'), run: () => jump(position - TEN_MIN) },
@@ -307,29 +328,20 @@ export function ReplayPlayer({ session, replay }: { session: LiveSession; replay
           }}
           onProgress={(seconds) => {
             const at = from + (status.base === null ? 0 : Math.max(0, seconds - status.base) * 1000);
+            const state = replayState(at, furthest(), programme, Date.now());
+            if (state !== 'playing') {
+              if (state === 'end') finish();
+              else onError();
+              return;
+            }
             reached.current = reached.current.from === from ? { from, at: Math.max(reached.current.at, at) } : { from, at };
             update((p) => (Math.floor(seconds) === Math.floor(p.seconds) && p.base !== null ? {} : { seconds, base: p.base ?? seconds }));
           }}
           onEnd={() => {
-            const now = Date.now();
             // Stopping well before the programme's end is a dropped stream (or the provider's
             // short filler clip when there is no recording), not the end.
-            if (!replayReachedEnd(furthest(), programme, now)) {
-              onError();
-              return;
-            }
-            // The end: on to the next programme like TV, or live once the replay caught up with now.
-            const next = nextReplay(channel, programme, archive ?? [], onNow, now);
-            if (next) {
-              livePlayer.openReplay(session.playlistId, session.list, channel, next);
-              return;
-            }
-            if (programme.end > now) {
-              livePlayer.goLive();
-              return;
-            }
-            update({ ended: true, playing: false });
-            showOverlay();
+            if (replayReachedEnd(furthest(), programme, Date.now())) finish();
+            else onError();
           }}
           onError={onError}
         />

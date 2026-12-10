@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canReplay, canRestart, catchupUrl, nextReplay, replayReachedEnd, channelTwinKey, replaySources, fillTemplate, m3uCatchupUrl, replayable, replayDays, xtreamCatchupUrl, zonedParts, DAY_MS, DEFAULT_ARCHIVE_DAYS } from './catchup';
+import { canReplay, canRestart, catchupUrl, nextReplay, replayReachedEnd, replayState, channelTwinKey, replaySources, fillTemplate, m3uCatchupUrl, replayable, replayDays, xtreamCatchupUrl, zonedParts, DAY_MS, DEFAULT_ARCHIVE_DAYS } from './catchup';
 import type { Programme } from './epg';
 
 const login = { server: 'http://tv.example:8080', username: 'me', password: 'p@ss' };
@@ -155,6 +155,15 @@ describe('catch-up plays on like TV', () => {
 
   it('has nothing next after the programme on now', () => {
     expect(nextReplay(channel, onNow, [c, b, a], onNow, now)).toBeNull();
+  });
+
+  it('sees the end in a stream that starts over without saying it ended', () => {
+    expect(replayState(a.start, a.end - 5_000, a, now)).toBe('end');
+    expect(replayState(a.start, a.start + 20 * 60_000, a, now)).toBe('restarted');
+    expect(replayState(a.end, a.end - 500, a, now)).toBe('end');
+    // Normal playback, and the small steps back players make.
+    expect(replayState(a.start + 60_500, a.start + 60_000, a, now)).toBe('playing');
+    expect(replayState(a.start + 55_000, a.start + 60_000, a, now)).toBe('playing');
   });
 
   it('calls a replay ended by the furthest position reached, not where the player says it is', () => {
