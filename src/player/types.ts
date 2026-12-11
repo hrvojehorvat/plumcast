@@ -12,6 +12,8 @@ export interface VideoProps {
   /** Live streams keep up with the live edge; replays play like a file. Default true. */
   live?: boolean;
   paused?: boolean;
+  /** iPhone: iOS's own player closed paused (true) or playing after a pause in Plumcast (false); `paused` should follow. */
+  onPausedChange?: (paused: boolean) => void;
   style?: ViewStyle;
   /** First frame is on screen. */
   onPlaying?: () => void;
