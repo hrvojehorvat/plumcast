@@ -1,5 +1,6 @@
 import mpegts from 'mpegts.js';
 import { aheadSeconds, secondsAhead, shouldWait } from '../core/replayPacing';
+import { createTsRepair } from '../core/tsRepair';
 
 /**
  * mpegts.js loader for replays (`.ts` timeshift links). The provider sends a replay far faster than real time and
@@ -8,7 +9,9 @@ import { aheadSeconds, secondsAhead, shouldWait } from '../core/replayPacing';
  * starts over without sound. This one reads only while the video holds less than the Movie buffer's seconds ahead (the server
  * waits meanwhile, like Media3 on Android; src/core/replayPacing.ts), and refuses to resume mid-way: that error makes the player open a new
  * link at the position reached instead. (The provider's HLS replays can't help: their pieces are cut mid-packet,
- * which breaks a frame at every piece in the browser's decoder; probe 2026-12-11.)
+ * which breaks a frame at every piece in the browser's decoder; probe 2026-12-11.) The bytes pass through
+ * src/core/tsRepair.ts first: recordings spliced with garbage or cut mid-picture otherwise stop mpegts.js or Chrome's
+ * decoder for good at the first joint (the replay then reopened the same minute again and again).
  */
 
 interface Range {
@@ -43,7 +46,9 @@ export function pacedLoader(media: HTMLVideoElement, levelAheadS: number, length
     }
 
     private abortController: AbortController | null = null;
+    /** Bytes read from the server (pacing, length check) and bytes handed to mpegts.js (after the repair). */
     private received = 0;
+    private delivered = 0;
     private contentLength: number | null = null;
 
     constructor() {
@@ -58,6 +63,7 @@ export function pacedLoader(media: HTMLVideoElement, levelAheadS: number, length
 
     open(dataSource: { url: string }, range: Range) {
       this.received = 0;
+      this.delivered = 0;
       if (range.from > 0) {
         // The server would send the programme from its start again.
         this._status = Status.kError;
@@ -91,6 +97,15 @@ export function pacedLoader(media: HTMLVideoElement, levelAheadS: number, length
           this._onContentLengthKnown?.(length);
         }
         const reader = res.body.getReader();
+        const repair = createTsRepair();
+        const deliver = (bytes: Uint8Array) => {
+          if (!bytes.length) return;
+          const byteStart = this.delivered;
+          this.delivered += bytes.byteLength;
+          // mpegts.js wants an ArrayBuffer of exactly this chunk.
+          const chunk = bytes.byteOffset === 0 && bytes.byteLength === bytes.buffer.byteLength ? bytes.buffer : bytes.slice().buffer;
+          this._onDataArrival?.(chunk as ArrayBuffer, byteStart, this.delivered);
+        };
         for (;;) {
           const bytesPerSecond = this.contentLength && lengthS && lengthS > 0 ? this.contentLength / lengthS : null;
           const aheadS = aheadSeconds(levelAheadS, bytesPerSecond);
@@ -105,19 +120,18 @@ export function pacedLoader(media: HTMLVideoElement, levelAheadS: number, length
           if (signal.aborted) return;
           if (done) break;
           this._status = Status.kBuffering;
-          const byteStart = this.received;
           this.received += value.byteLength;
-          // mpegts.js wants an ArrayBuffer of exactly this chunk.
-          const chunk = value.byteOffset === 0 && value.byteLength === value.buffer.byteLength ? value.buffer : value.slice().buffer;
-          this._onDataArrival?.(chunk as ArrayBuffer, byteStart, this.received);
+          deliver(repair.push(value));
         }
+        deliver(repair.flush());
+        if (repair.repairs) console.warn(`[player] replay repaired at ${repair.repairs} joint(s) in the recording`);
         if (this.contentLength !== null && this.received < this.contentLength) {
           this._status = Status.kError;
           this._onError?.(Errors.EARLY_EOF, { code: -1, msg: 'replay stream ended early' });
           return;
         }
         this._status = Status.kComplete;
-        this._onComplete?.(0, this.received - 1);
+        this._onComplete?.(0, this.delivered - 1);
       } catch (error) {
         if (signal.aborted) return;
         this._status = Status.kError;
