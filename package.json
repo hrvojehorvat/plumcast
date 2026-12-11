@@ -52,5 +52,12 @@
     "typecheck": "tsc --noEmit",
     "demo": "node dev/demo-server.mjs"
   },
-  "private": true
+  "private": true,
+  "overrides": {
+    "cross-spawn": "^7.1.1",
+    "glob": "^14.0.6",
+    "minimatch": "^11.0.8",
+    "node-forge": "^1.4.4",
+    "terser": "^5.51.3"
+  }
 }
