@@ -1,7 +1,7 @@
 {
   "navigationFallback": {
     "rewrite": "/index.html",
-    "exclude": ["/_expo/*", "/assets/*", "/*.{js,css,wasm,json,png,jpg,ico,ttf,svg,mp4}"]
+    "exclude": ["/_expo/*", "/assets/*", "/*.{js,css,wasm,json,png,jpg,ico,ttf,svg}"]
   },
   "globalHeaders": {
     "Content-Security-Policy": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: https://plumcast-proxy.plumcast-proxy.workers.dev; media-src 'self' blob: https://plumcast-proxy.plumcast-proxy.workers.dev; connect-src 'self' https://plumcast-proxy.plumcast-proxy.workers.dev https://api.github.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'none'",
@@ -18,7 +18,6 @@
   "routes": [
     { "route": "/_expo/*", "headers": { "Cache-Control": "public, max-age=31536000, immutable" } },
     { "route": "/assets/*", "headers": { "Cache-Control": "public, max-age=31536000, immutable" } },
-    { "route": "/index.html", "headers": { "Cache-Control": "no-cache" } },
-    { "route": "/fs-test-open", "rewrite": "/fs-test.html", "headers": { "Cross-Origin-Opener-Policy": "unsafe-none", "Cross-Origin-Embedder-Policy": "unsafe-none", "Cache-Control": "no-cache" } }
+    { "route": "/index.html", "headers": { "Cache-Control": "no-cache" } }
   ]
 }

@@ -1,6 +1,0 @@
-body { font: 16px/1.4 -apple-system, system-ui, sans-serif; margin: 16px; background: #fff; color: #111; }
-@media (prefers-color-scheme: dark) { body { background: #111; color: #eee; } a { color: #b9a0ff; } }
-video { width: 100%; max-width: 480px; background: #000; display: block; }
-button { font: inherit; padding: 10px 14px; margin: 4px 0 8px; }
-h2 { font-size: 17px; margin-top: 24px; }
-#log li { margin-bottom: 4px; }
