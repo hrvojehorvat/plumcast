@@ -85,16 +85,42 @@ function enterVideo(v: IosVideo, notes: string[]) {
   }
 }
 
+const area = (v: HTMLVideoElement) => {
+  const r = v.getBoundingClientRect();
+  return v.isConnected ? Math.max(0, r.width) * Math.max(0, r.height) : 0;
+};
+
+/** The video to fill the screen with: the player's, unless it's gone or has no size; then the biggest one playing. */
+function targetVideo(): IosVideo | null {
+  if (playerVideo && area(playerVideo) > 0) return playerVideo;
+  const playing = Array.from(document.querySelectorAll('video')).filter((v) => !v.paused && area(v) > 0);
+  return (playing.sort((a, b) => area(b) - area(a))[0] as IosVideo | undefined) ?? playerVideo;
+}
+
+const describe = (v: HTMLVideoElement, i: number) => {
+  const r = v.getBoundingClientRect();
+  const cs = getComputedStyle(v);
+  const src = v.currentSrc || v.src || '';
+  return `#${i}${v === playerVideo ? ' (player)' : ''}: ${Math.round(r.width)}x${Math.round(r.height)} at ${Math.round(r.left)},${Math.round(r.top)}, ${v.isConnected ? 'in page' : 'DETACHED'}, ${cs.display}/${cs.visibility}/opacity ${cs.opacity}, ${v.paused ? 'paused' : 'playing'}, ready ${v.readyState}, src ${src.split(':')[0] || 'none'}, size ${v.videoWidth}x${v.videoHeight}`;
+};
+
 /**
- * iPhone, the Full screen button (this tap allows it): the whole page where Safari lists page fullscreen (what
- * worked on 2026-12-10), else the <video> in iOS's player; a refused page request falls back to the video. Asking
- * the video first did nothing on Safari 27 (no error, stayed inline; report 2026-12-11). TEMPORARY (2026-12-11):
- * when nothing opens, a message shows what the phone answered; remove once iPhone full screen is confirmed working.
+ * iPhone, the Full screen button (this tap allows it): the whole page where Safari lists page fullscreen, else the
+ * <video> in iOS's player; a refused page request falls back to the video. TEMPORARY (2026-12-11): when nothing
+ * opens, a message shows what the phone answered (every video on the page and every full-screen event in that
+ * second); remove once iPhone full screen is confirmed working. A test page with plain videos works on the same phone.
  */
 function tapFullscreen() {
-  const v = playerVideo;
+  const v = targetVideo();
   const d = doc();
-  const notes: string[] = [`loaded: ${v?.readyState ?? 'no video'}, playing: ${v ? !v.paused : '?'}, mode before: ${v?.webkitPresentationMode ?? '?'}`];
+  const videos = Array.from(document.querySelectorAll('video'));
+  const notes: string[] = videos.map(describe);
+  if (playerVideo && !videos.includes(playerVideo)) notes.push(describe(playerVideo, -1));
+  notes.push(`target: ${v ? (v === playerVideo ? 'player' : `#${videos.indexOf(v)}`) : 'none'}, mode before: ${v?.webkitPresentationMode ?? '?'}`);
+  const events = ['webkitbeginfullscreen', 'webkitendfullscreen', 'webkitpresentationmodechanged', 'pause', 'emptied'];
+  const t0 = Date.now();
+  const onEvent = (e: Event) => notes.push(`event ${e.type} at ${Date.now() - t0} ms`);
+  for (const name of events) v?.addEventListener(name, onEvent);
   const onPageError = () => {
     notes.push('page: refused');
     if (v) enterVideo(v, notes);
@@ -102,16 +128,14 @@ function tapFullscreen() {
   d?.addEventListener('fullscreenerror', onPageError, { once: true });
   d?.addEventListener('webkitfullscreenerror', onPageError, { once: true });
   if (requestPage()) notes.push(`page: asked (${d?.documentElement.requestFullscreen ? 'standard' : 'webkit'})`);
-  else {
-    notes.push('page: not listed');
-    if (v) enterVideo(v, notes);
-  }
+  else if (v) enterVideo(v, notes);
   setTimeout(() => {
     d?.removeEventListener('fullscreenerror', onPageError);
     d?.removeEventListener('webkitfullscreenerror', onPageError);
-    if (playerVideo?.webkitDisplayingFullscreen || isPageFullscreen()) return;
-    notes.push(`mode 1 s later: ${playerVideo?.webkitPresentationMode ?? '?'}`);
-    if (typeof window !== 'undefined') window.alert(`Full screen didn't open. Please send this text to the developer:\n${notes.join('\n')}\n${navigator.userAgent}`);
+    for (const name of events) v?.removeEventListener(name, onEvent);
+    if (v?.webkitDisplayingFullscreen || isPageFullscreen()) return;
+    notes.push(`mode 1 s later: ${v?.webkitPresentationMode ?? '?'}, page hidden: ${document.hidden}`);
+    if (typeof window !== 'undefined') window.alert(`Full screen didn't open. Please send this text to the developer:\n${notes.join('\n')}`);
   }, 1200);
 }
 
@@ -124,7 +148,7 @@ export function exitFullscreen() {
 }
 
 export function toggleFullscreen() {
-  if (isPageFullscreen() || playerVideo?.webkitDisplayingFullscreen) exitFullscreen();
+  if (isPageFullscreen() || targetVideo()?.webkitDisplayingFullscreen) exitFullscreen();
   else if (iphoneBrowser()) tapFullscreen();
   else enterFullscreen();
 }
