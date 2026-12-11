@@ -103,7 +103,48 @@ export function exitFullscreen() {
   else if (d.webkitExitFullscreen) quietly(() => d.webkitExitFullscreen!());
 }
 
+const errorName = (e: unknown) => (e instanceof Error ? `${e.name}: ${e.message}` : String(e));
+
+/**
+ * iPhone, the Full screen button: into iOS's player now (this tap allows it), by both ways a phone may offer: the
+ * older webkitEnterFullscreen and the standard requestFullscreen on the video. TEMPORARY (2026-12-11): when neither
+ * works, a message shows what the phone answered, to find out why taps did nothing; remove once known.
+ */
+function tapVideo() {
+  wantVideo = true;
+  const v = playerVideo;
+  const notes: string[] = [];
+  if (!v) notes.push('no video element');
+  else {
+    notes.push(`loaded: ${v.readyState}, playing: ${!v.paused}, in iOS player: ${!!v.webkitDisplayingFullscreen}`);
+    if (v.webkitEnterFullscreen) {
+      try {
+        v.webkitEnterFullscreen();
+        notes.push('webkitEnterFullscreen: no error');
+      } catch (e) {
+        notes.push(`webkitEnterFullscreen: ${errorName(e)}`);
+      }
+    } else notes.push('webkitEnterFullscreen: missing');
+    const standard = v.requestFullscreen ?? (v as unknown as El).webkitRequestFullscreen;
+    if (standard) {
+      try {
+        Promise.resolve(standard.call(v)).then(
+          () => notes.push('requestFullscreen: ok'),
+          (e: unknown) => notes.push(`requestFullscreen: ${errorName(e)}`),
+        );
+      } catch (e) {
+        notes.push(`requestFullscreen: ${errorName(e)}`);
+      }
+    } else notes.push('requestFullscreen: missing');
+  }
+  setTimeout(() => {
+    if (playerVideo?.webkitDisplayingFullscreen || isPageFullscreen()) return;
+    if (typeof window !== 'undefined') window.alert(`Full screen didn't open. Please send this text to the developer:\n${notes.join('\n')}\n${navigator.userAgent}`);
+  }, 1200);
+}
+
 export function toggleFullscreen() {
   if (isPageFullscreen() || playerVideo?.webkitDisplayingFullscreen) exitFullscreen();
+  else if (videoOnly()) tapVideo();
   else enterFullscreen();
 }
