@@ -68,6 +68,24 @@ export function replayStreamStart(from: number, xtream: boolean): number {
   return xtream ? Math.floor(from / 60_000) * 60_000 : from;
 }
 
+/** A replay carrying on after a drop or a skipped piece starts this much before the spot it lost: a few seconds
+ * seen twice beat a few seconds missed. */
+export const REPLAY_REWIND_MS = 3000;
+
+/** A position jumping ahead by more than the time that passed plus this was a skip, not playback. */
+const SKIP_MIN_S = 4;
+
+/**
+ * Whether the player skipped ahead by itself between two progress reports (`seconds` = player position, `wall` = ms
+ * clock). Apple's player gives up on a replay piece that won't load after a few seconds and goes on with the next
+ * one: ~1 min of the programme lost (this provider's pieces are ~1 min). Viewer jumps open a new stream, so a jump
+ * within one stream is always such a skip.
+ */
+export function replaySkipped(prevSeconds: number, prevWall: number, seconds: number, wall: number): boolean {
+  const passed = Math.max(0, wall - prevWall) / 1000;
+  return seconds - prevSeconds > passed * 1.5 + SKIP_MIN_S;
+}
+
 /** A stream going back this far did it by itself: every jump the viewer makes opens a new stream. */
 const RESTART_JUMP_MS = 30_000;
 

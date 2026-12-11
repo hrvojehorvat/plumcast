@@ -53,10 +53,10 @@ async function follow(target: URL, method: string, headers: Headers): Promise<Fo
 const playlists = new Map<string, { text: string; base: string; at: number }>();
 
 /** A replay playlist with fresh piece links (reused for PLAYLIST_REUSE_MS), or why not. */
-async function freshPlaylist(playlist: URL, headers: Headers): Promise<{ text: string; base: string } | { refused: number }> {
+async function freshPlaylist(playlist: URL, headers: Headers, reuse = true): Promise<{ text: string; base: string } | { refused: number }> {
   const now = Date.now();
   const kept = playlists.get(playlist.href);
-  if (kept && now - kept.at < PLAYLIST_REUSE_MS) return kept;
+  if (reuse && kept && now - kept.at < PLAYLIST_REUSE_MS) return kept;
   const got = await follow(playlist, 'GET', headers);
   if ('refused' in got) return got;
   if (!got.upstream.ok || !got.upstream.body) {
@@ -183,22 +183,35 @@ export default {
     }
 
     // A piece of a replay playlist: its current link, from a fresh copy of the playlist (src/core/proxy.ts).
-    let target = parsed.target;
     const piece = pieceRequest(parsed.target);
-    if (piece) {
-      // The player's Range is for the piece, not the playlist.
-      const listHeaders = new Headers(upstreamHeaders);
-      listHeaders.delete('range');
-      listHeaders.delete('if-range');
-      const list = await freshPlaylist(piece.playlist, listHeaders);
+    // The player's Range is for the piece, not the playlist.
+    const listHeaders = new Headers(upstreamHeaders);
+    listHeaders.delete('range');
+    listHeaders.delete('if-range');
+    const pieceTarget = async (reuse: boolean): Promise<URL | Response> => {
+      const list = await freshPlaylist(piece!.playlist, listHeaders, reuse);
       if ('refused' in list) return text(list.refused, 'The replay piece could not be found.', headers);
-      const link = pieceLink(list.text, piece.index, list.base);
+      const link = pieceLink(list.text, piece!.index, list.base);
       if (!link) return text(404, 'No such replay piece.', headers);
       if ((link.protocol !== 'http:' && link.protocol !== 'https:') || isBlockedHost(link.hostname)) return text(403, 'This address is not allowed.', headers);
-      target = link;
+      return link;
+    };
+    let target = parsed.target;
+    if (piece) {
+      const found = await pieceTarget(true);
+      if (found instanceof Response) return found;
+      target = found;
     }
 
-    const got = await follow(target, request.method, upstreamHeaders);
+    let got = await follow(target, request.method, upstreamHeaders);
+    // A replay piece that failed gets one more try with a link from a brand-new playlist: Apple's player skips a piece
+    // it can't load, and ~1 min of the programme is lost.
+    if (piece && ('refused' in got ? got.refused === 502 : got.upstream.status >= 400)) {
+      if (!('refused' in got)) await got.upstream.body?.cancel();
+      const found = await pieceTarget(false);
+      if (found instanceof Response) return found;
+      got = await follow(found, request.method, upstreamHeaders);
+    }
     if ('refused' in got) {
       const why = { 403: 'This address is not allowed.', 502: 'The proxy could not reach the server.', 508: 'Too many redirects.' } as const;
       return text(got.refused, why[got.refused], headers);

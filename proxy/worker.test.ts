@@ -111,6 +111,22 @@ describe('proxy worker', () => {
     expect(new Headers(spy.mock.calls[4][1]?.headers).get('range')).toBe('bytes=100-');
   });
 
+  it('tries a failed replay piece once more with a link from a brand-new playlist', async () => {
+    const list = (token: string) =>
+      new Response(`#EXTM3U\n#EXT-X-TARGETDURATION:60\n#EXTINF:60.0,\n/hls/${token}-0\n#EXT-X-ENDLIST\n`, { headers: { 'content-type': 'application/x-mpegurl' } });
+    const spy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(list('a'))
+      .mockResolvedValueOnce(new Response('gone', { status: 404 }))
+      .mockResolvedValueOnce(list('b'))
+      .mockResolvedValueOnce(new Response('VIDEO', { status: 200, headers: { 'content-type': 'video/mp2t' } }));
+    const res = await at(`/${CODE}/http/retry.example/timeshift/u/p/60/2026-12-11:14-00/81.m3u8?plumcast-piece=0`, fromApp);
+    expect(res.status).toBe(200);
+    expect(await res.text()).toBe('VIDEO');
+    expect(spy.mock.calls[1][0]).toBe('http://retry.example/hls/a-0');
+    expect(spy.mock.calls[3][0]).toBe('http://retry.example/hls/b-0');
+  });
+
   it('refuses a replay piece whose current link points into a private network', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
       new Response('#EXTM3U\n#EXT-X-TARGETDURATION:60\n#EXTINF:60.0,\nhttp://10.0.0.5/hls/x\n#EXT-X-ENDLIST\n', { headers: { 'content-type': 'application/x-mpegurl' } }),

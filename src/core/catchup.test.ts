@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canReplay, canRestart, catchupUrl, nextReplay, replayReachedEnd, replayState, replayStreamStart, channelTwinKey, replaySources, fillTemplate, m3uCatchupUrl, replayable, replayDays, xtreamCatchupUrl, zonedParts, DAY_MS, DEFAULT_ARCHIVE_DAYS } from './catchup';
+import { canReplay, canRestart, catchupUrl, nextReplay, replayReachedEnd, replayState, replaySkipped, replayStreamStart, channelTwinKey, replaySources, fillTemplate, m3uCatchupUrl, replayable, replayDays, xtreamCatchupUrl, zonedParts, DAY_MS, DEFAULT_ARCHIVE_DAYS } from './catchup';
 import type { Programme } from './epg';
 
 const login = { server: 'http://tv.example:8080', username: 'me', password: 'p@ss' };
@@ -178,6 +178,18 @@ describe('catch-up plays on like TV', () => {
     expect(replayStreamStart(Date.UTC(2026, 10, 18, 19, 15), true)).toBe(Date.UTC(2026, 10, 18, 19, 15));
     // M3U templates can carry seconds.
     expect(replayStreamStart(t, false)).toBe(t);
+  });
+
+  it('spots the player skipping a replay piece by itself', () => {
+    // Steady playback, a late progress report, a long pause between reports: not skips.
+    expect(replaySkipped(100, 0, 100.25, 250)).toBe(false);
+    expect(replaySkipped(100, 0, 103, 3000)).toBe(false);
+    expect(replaySkipped(100, 0, 130, 30_000)).toBe(false);
+    // A ~1 min piece skipped after a few seconds' stall.
+    expect(replaySkipped(100, 0, 160, 8000)).toBe(true);
+    expect(replaySkipped(100, 0, 106, 500)).toBe(true);
+    // Going back is never a skip ahead.
+    expect(replaySkipped(100, 0, 40, 500)).toBe(false);
   });
 
   it('calls a replay ended by the furthest position reached, not where the player says it is', () => {
