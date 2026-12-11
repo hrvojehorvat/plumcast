@@ -1,5 +1,7 @@
 import { useMemo } from 'react';
 import { catchupUrl, replayable, replayDays, replaySources } from '../core/catchup';
+import { allowedFormat } from '../core/streams';
+import { appleHls } from './appleHls';
 import { parseShortEpg, type Programme } from '../core/epg';
 import { shiftProgrammes } from '../core/guide';
 import { getJson } from '../core/http';
@@ -105,7 +107,9 @@ export function useRecentlyAired(playlist: Playlist | null, categoryId: string |
 /** Replay link for a channel from `start` to `end` (null when it can't be built). */
 export async function replayUrl(playlist: Playlist, channel: Channel, start: number, end: number): Promise<string | null> {
   const login = channel.url ? null : await loginFor(playlist);
-  return catchupUrl(channel, login, playlist.account?.serverTimezone ?? null, start, end, Date.now());
+  // `.ts`, except HLS in Apple's own player (src/data/appleHls.web.ts), when the account offers it.
+  const format = appleHls() ? allowedFormat('m3u8', playlist.account?.allowedFormats) : 'ts';
+  return catchupUrl(channel, login, playlist.account?.serverTimezone ?? null, start, end, Date.now(), format);
 }
 
 export type ReplayFind = { url: string; source: Channel } | { url: null; reason: 'missing' | 'nolink' };

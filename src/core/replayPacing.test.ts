@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { secondsAhead, shouldWait } from './replayPacing';
+import { aheadSeconds, secondsAhead, shouldWait } from './replayPacing';
 
 const ranges = (...r: [number, number][]) => ({ length: r.length, start: (i: number) => r[i][0], end: (i: number) => r[i][1] });
 
@@ -24,5 +24,16 @@ describe('browser replay pacing', () => {
 
   it('never starves the picture when the length guess is off', () => {
     expect(shouldWait(10, 10 ** 12, 1, 100, 60)).toBe(false);
+  });
+});
+
+describe('browser replay read-ahead', () => {
+  it('follows the Movie buffer level, capped by what the browser can hold', () => {
+    const hd = 650_000; // 5 Mb/s
+    expect(aheadSeconds(50, hd)).toBe(50);
+    expect(Math.round(aheadSeconds(240, hd))).toBe(129);
+    expect(Math.round(aheadSeconds(240, 2_500_000))).toBe(34); // 20 Mb/s 4K
+    expect(aheadSeconds(240, null)).toBe(240);
+    expect(aheadSeconds(10, hd)).toBe(30);
   });
 });

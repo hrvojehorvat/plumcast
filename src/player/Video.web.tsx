@@ -10,13 +10,14 @@ import type { VideoProps } from './types';
 import { useVideoOnScreen } from './videoActivity';
 import { setPlayerVideo } from './fullscreen';
 import { pacedLoader } from './pacedLoader';
+import { appleHls } from '../data/appleHls';
+import { fileBuffer } from '../core/buffer';
+import { DEFAULT_AHEAD_S } from '../core/replayPacing';
 
 // mpegts.js logs every parser hiccup with console.error, which the dev overlay pops up on
 // screen. Our own error handler below reports what matters (console.warn), so keep it quiet.
 /** mpegts.js: drop watched video older than 2-3 minutes (the browser refuses new video once its buffer is full). */
 const CLEANUP = { autoCleanupSourceBuffer: true, autoCleanupMaxBackwardDuration: 3 * 60, autoCleanupMinBackwardDuration: 2 * 60 };
-/** mpegts.js replays (.ts): read only while less than this is buffered ahead (src/player/pacedLoader.ts). */
-const REPLAY_AHEAD_S = 60;
 /** hls.js: keep 30 s of watched video for small rewinds, drop the rest. */
 const HLS_BACK_BUFFER_S = 30;
 /** hls.js, replays: load this far ahead. Their pieces are ~1 min (~40 MB in HD), so the next one loads while one plays. */
@@ -35,12 +36,13 @@ mpegts.LoggingControl.applyConfig({
  * Browser playback (dev testing). MPEG-TS goes through mpegts.js, HLS through hls.js (or
  * natively in Safari); both feed a plain <video> via Media Source Extensions.
  */
-export function Video({ url, muted, fullscreenTarget, live = true, paused, style, onPlaying, onBuffering, onError, onProgress, onEnd, startAt, seek, onDuration, onSize, liveBuffer, lengthSeconds }: VideoProps) {
+export function Video({ url, muted, fullscreenTarget, live = true, paused, style, onPlaying, onBuffering, onError, onProgress, onEnd, startAt, seek, onDuration, onSize, liveBuffer, lengthSeconds, buffer }: VideoProps) {
   const ref = useRef<HTMLVideoElement>(null);
   const callbacks = useLatest({ onPlaying, onBuffering, onError, onProgress, onEnd, onDuration, onSize });
   const pausedRef = useLatest(paused);
   const startRef = useLatest(startAt);
   const lengthRef = useLatest(lengthSeconds);
+  const bufferRef = useLatest(buffer);
   useVideoOnScreen();
 
   useEffect(() => {
@@ -63,7 +65,7 @@ export function Video({ url, muted, fullscreenTarget, live = true, paused, style
         // froze the picture at every gap). Both clean up watched video so long viewing can't fill the browser's buffer.
         live
           ? { enableStashBuffer: true, stashInitialSize: 384 * 1024, liveBufferLatencyChasing: false, lazyLoad: false, ...CLEANUP }
-          : { lazyLoad: false, liveBufferLatencyChasing: false, ...CLEANUP, customLoader: pacedLoader(el, REPLAY_AHEAD_S, lengthRef.current ?? null) as unknown as Mpegts.CustomLoaderConstructor },
+          : { lazyLoad: false, liveBufferLatencyChasing: false, ...CLEANUP, customLoader: pacedLoader(el, bufferRef.current ? fileBuffer(bufferRef.current).aheadMs / 1000 : DEFAULT_AHEAD_S, lengthRef.current ?? null) as unknown as Mpegts.CustomLoaderConstructor },
       );
       player.on(mpegts.Events.ERROR, (type: string, detail: string) => fail(`${type}: ${detail}`));
       // A live stream has no end: the server closing it (another device took the account's one
@@ -82,7 +84,8 @@ export function Video({ url, muted, fullscreenTarget, live = true, paused, style
         player.detachMediaElement();
         player.destroy();
       };
-    } else if (kind === 'hls' && Hls.isSupported()) {
+    } else if (kind === 'hls' && Hls.isSupported() && (live || !appleHls())) {
+      // (Replays in Apple's browsers skip hls.js: Apple's own player below plays them; src/data/appleHls.web.ts.)
       // Live with a delay: start that far behind live, load up to the edge, and keep retrying a failed piece
       // while the reserve plays (src/core/liveDelay.ts).
       const delay = live && liveBuffer ? liveBuffer : null;
@@ -174,7 +177,7 @@ export function Video({ url, muted, fullscreenTarget, live = true, paused, style
       el.removeEventListener('resize', onResize);
       destroy();
     };
-  }, [url, live, callbacks, pausedRef, startRef, lengthRef, liveBuffer]);
+  }, [url, live, callbacks, pausedRef, startRef, lengthRef, bufferRef, liveBuffer]);
 
   useEffect(() => {
     const el = ref.current;

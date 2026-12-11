@@ -11,7 +11,7 @@ import { usePrefs } from '../data/prefs';
 import { useI18n } from '../ui/i18n';
 import { Text } from '../ui/Text';
 import { colors } from '../ui/tokens';
-import { useQuery } from '../ui/useQuery';
+import { useLatest, useQuery } from '../ui/useQuery';
 import { useTimeFormat } from '../ui/useTimeFormat';
 import type { ButtonRect } from './barNav';
 import type { PlayerKey } from './keys';
@@ -22,6 +22,7 @@ import { useTrackChoice } from './trackChoice';
 import { usePlayerKeys } from './usePlayerKeys';
 import { useSleepTimer } from './sleep';
 import { createStallWatch } from '../core/stallWatch';
+import { isStuck } from '../core/liveReconnect';
 import { useBufferLevel } from './useBufferLevel';
 import { Video } from './Video';
 import { routeUrl } from '../data/net';
@@ -32,6 +33,7 @@ const SEEK_COMMIT_MS = 1100;
 const RETRIES = 2;
 const RETRY_MS = 1500;
 const TEN_MIN = 10 * 60_000;
+const STUCK_CHECK_MS = 2000;
 
 interface Playback {
   url: string | null;
@@ -178,6 +180,24 @@ export function ReplayPlayer({ session, replay }: { session: LiveSession; replay
       showOverlay();
     }
   };
+
+  // Browser: a stream that stops sending without ending or failing (the provider or the proxy keeping the connection
+  // open) held the picture for good. Like live (src/core/liveReconnect.ts): a picture standing still for STUCK_MS is a
+  // drop, and a drop after the first minute carries on from there with a new link. Not on Android: Media3 waits after
+  // a stall until the buffer level's reserve is loaded (up to 60 s, src/core/buffer.ts), which would look stuck.
+  const moved = useRef({ at: 0, seconds: -1, seen: false });
+  const onErrorRef = useLatest(onError);
+  const watchStuck = Platform.OS === 'web' && !!url && !paused && !status.ended && !failed;
+  useEffect(() => {
+    if (!watchStuck) return;
+    moved.current = { at: Date.now(), seconds: -1, seen: false };
+    const id = setInterval(() => {
+      if (!isStuck(Date.now(), moved.current.at, moved.current.seen)) return;
+      moved.current = { at: Date.now(), seconds: -1, seen: false };
+      onErrorRef.current();
+    }, STUCK_CHECK_MS);
+    return () => clearInterval(id);
+  }, [watchStuck, url, status.attempt, onErrorRef]);
 
   // The end: on to the next programme like TV, or live once the replay caught up with now. Once per stream:
   // the end can show in the position and then be reported too.
@@ -331,6 +351,8 @@ export function ReplayPlayer({ session, replay }: { session: LiveSession; replay
             }
           }}
           onProgress={(seconds) => {
+            const m = moved.current;
+            if (seconds !== m.seconds) moved.current = { at: Date.now(), seconds, seen: m.seen || m.seconds !== -1 };
             const at = from + (status.base === null ? 0 : Math.max(0, seconds - status.base) * 1000);
             const state = replayState(at, furthest(), programme, Date.now());
             if (state !== 'playing') {
