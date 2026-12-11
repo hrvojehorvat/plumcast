@@ -17,7 +17,7 @@ import { colors } from '../ui/tokens';
 import { useLatest, useQuery } from '../ui/useQuery';
 import type { ButtonRect } from './barNav';
 import type { PlayerKey } from './keys';
-import { ActionBar, ErrorCard, QualityBadge, fullscreenActions, moveHighlight, moveVertical, playerStyles as styles, sleepAction, splitHighlight, statsActions, useQuality, type Action } from './parts';
+import { ActionBar, ErrorCard, QualityBadge, SeekTrack, fullscreenActions, moveHighlight, moveVertical, playerStyles as styles, sleepAction, splitHighlight, statsActions, useQuality, type Action } from './parts';
 import { moviePlayer, type VodItem, type VodSession } from './store';
 import { useTrackChoice } from './trackChoice';
 import { usePlayerKeys } from './usePlayerKeys';
@@ -198,6 +198,19 @@ export function VodPlayer({ session }: { session: VodSession }) {
     setTarget(next);
     clearTimeout(seekTimer.current);
     seekTimer.current = setTimeout(() => jump(next), SEEK_COMMIT_MS);
+  };
+
+  /** Dragging on the progress line (finger / mouse): show the target, jump when let go (SeekTrack). */
+  const scrubAt = (fraction: number) => clampTarget(fraction * (length ?? 0));
+  const scrub = (fraction: number) => {
+    clearTimeout(seekTimer.current);
+    presses.current = 0;
+    setTarget(scrubAt(fraction));
+    showOverlay();
+  };
+  const cancelScrub = () => {
+    setTarget(null);
+    showOverlay();
   };
 
   const togglePause = () => {
@@ -391,9 +404,9 @@ export function VodPlayer({ session }: { session: VodSession }) {
             </View>
             <View style={[styles.timeRow, styles.timeline, onTimeline && styles.timelineFocused]}>
               <Text size={14} weight="semibold" color={target !== null ? colors.accentLight : colors.text}>{formatClock(shown)}</Text>
-              <View style={[styles.track, onTimeline && styles.trackFocused]}>
+              <SeekTrack focused={onTimeline} disabled={!length} onScrub={scrub} onScrubEnd={(f) => jump(scrubAt(f))} onCancel={cancelScrub}>
                 <View style={[styles.fill, onTimeline && styles.fillFocused, { width: `${Math.round(progress * 1000) / 10}%` }]} />
-              </View>
+              </SeekTrack>
               <Text size={13} color={colors.textMuted}>{length ? formatClock(length) : '–:––'}</Text>
             </View>
             <ActionBar
