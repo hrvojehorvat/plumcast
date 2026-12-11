@@ -1,5 +1,22 @@
 import { describe, expect, it } from 'vitest';
-import { clampSeek, seekStep } from './seek';
+import { clampSeek, seekStep, trackFraction } from './seek';
+
+describe('dragging on the progress line', () => {
+  it('turns the finger position into a share of the track', () => {
+    expect(trackFraction(50, 200)).toBe(0.25);
+    expect(trackFraction(200, 200)).toBe(1);
+  });
+
+  it('stays on the track when the finger leaves it', () => {
+    expect(trackFraction(-30, 200)).toBe(0);
+    expect(trackFraction(260, 200)).toBe(1);
+  });
+
+  it('gives 0 before the track has a size', () => {
+    expect(trackFraction(50, 0)).toBe(0);
+    expect(trackFraction(Number.NaN, 200)).toBe(0);
+  });
+});
 
 const M = 60_000;
 const programme = { start: 100 * M, end: 160 * M };

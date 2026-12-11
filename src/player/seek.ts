@@ -9,6 +9,12 @@ export function seekStep(presses: number): number {
   return 10 * MINUTE;
 }
 
+/** Where a finger / pointer at `x` (px from the track's left edge) is on a track `width` px wide, 0..1. */
+export function trackFraction(x: number, width: number): number {
+  if (!(width > 0) || !Number.isFinite(x)) return 0;
+  return Math.max(0, Math.min(1, x / width));
+}
+
 /**
  * Keeps a seek target inside the programme and before "now" (a running programme has no future),
  * on whole minutes (Xtream replay links start on a minute).

@@ -1,5 +1,5 @@
-import { useCallback, useState } from 'react';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { useCallback, useRef, useState, type ReactNode } from 'react';
+import { Platform, Pressable, StyleSheet, View, type GestureResponderEvent, type ViewStyle } from 'react-native';
 import { getPrefs, setPrefs } from '../data/prefs';
 import { Icon, type IconName } from '../ui/Icon';
 import { Text } from '../ui/Text';
@@ -8,6 +8,7 @@ import { qualityLabel, type QualityLabel } from '../core/quality';
 import type { SleepTimer } from '../core/sleepTimer';
 import { moveAcrossLines, type ButtonRect } from './barNav';
 import { showFullscreenButton, toggleFullscreen } from './fullscreen';
+import { trackFraction } from './seek';
 import { sleepUi } from './sleep';
 
 export type Action = { key: string; icon: IconName; label: string; run: () => void; filled?: boolean };
@@ -37,6 +38,53 @@ export function sleepAction(timer: SleepTimer | null, t: (key: 'sleep.button' | 
 export function fullscreenActions(t: (key: 'player.fullscreen') => string): Action[] {
   return showFullscreenButton() ? [{ key: 'fullscreen', icon: 'fullscreen', label: t('player.fullscreen'), run: toggleFullscreen }] : [];
 }
+
+/**
+ * The progress line of a replay / movie, draggable with a finger or the mouse: `onScrub` while it moves (show the
+ * target), `onScrubEnd` when let go (jump there; a tap jumps at once), `onCancel` when the system takes the touch
+ * away. Values are 0..1 of the track. The touch area is taller than the thin line; the line's children ignore
+ * touches so positions always count from the track's left edge. In the browser `touch-action: none` keeps Safari
+ * from scrolling or zooming the page instead of dragging. `disabled` (no length known): just the line.
+ */
+export function SeekTrack({ focused, disabled, onScrub, onScrubEnd, onCancel, children }: {
+  focused: boolean;
+  disabled?: boolean;
+  onScrub: (fraction: number) => void;
+  onScrubEnd: (fraction: number) => void;
+  onCancel: () => void;
+  children: ReactNode;
+}) {
+  const width = useRef(0);
+  const left = useRef(0);
+  const at = (e: GestureResponderEvent) => trackFraction(e.nativeEvent.pageX - left.current, width.current);
+  const line = (
+    <View pointerEvents="none" style={[playerStyles.seekLine, focused && playerStyles.trackFocused]}>
+      {children}
+    </View>
+  );
+  if (disabled) return <View style={playerStyles.seekArea}>{line}</View>;
+  return (
+    <View
+      style={[playerStyles.seekArea, Platform.OS === 'web' && webDrag]}
+      onLayout={(e) => (width.current = e.nativeEvent.layout.width)}
+      onStartShouldSetResponder={() => true}
+      onMoveShouldSetResponder={() => true}
+      onResponderTerminationRequest={() => false}
+      onResponderGrant={(e) => {
+        left.current = e.nativeEvent.pageX - e.nativeEvent.locationX;
+        onScrub(at(e));
+      }}
+      onResponderMove={(e) => onScrub(at(e))}
+      onResponderRelease={(e) => onScrubEnd(at(e))}
+      onResponderTerminate={onCancel}
+    >
+      {line}
+    </View>
+  );
+}
+
+// Browser-only styles (react-native-web passes them on to the element).
+const webDrag = { touchAction: 'none', cursor: 'pointer', userSelect: 'none' } as unknown as ViewStyle;
 
 /**
  * The row of buttons in the player panel. The remote moves `highlight`; touch and mouse press directly.
@@ -221,6 +269,9 @@ export const playerStyles = StyleSheet.create({
   timeline: { marginHorizontal: -8, paddingHorizontal: 8, paddingVertical: 6, borderRadius: 12, borderWidth: 2, borderColor: 'transparent' },
   timelineFocused: { borderColor: colors.focusRing, backgroundColor: colors.accentSoft },
   trackFocused: { height: 8, borderRadius: 4 },
+  // SeekTrack: a 4 px line inside a taller touch area; the negative margin keeps the row's height as before.
+  seekArea: { flex: 1, justifyContent: 'center', paddingVertical: 12, marginVertical: -12 },
+  seekLine: { height: 4, borderRadius: 2, backgroundColor: colors.glassStrong, overflow: 'hidden' },
   fillFocused: { height: 8 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 4 },
   action: {

@@ -16,7 +16,7 @@ import { useLatest, useQuery } from '../ui/useQuery';
 import { useTimeFormat } from '../ui/useTimeFormat';
 import type { ButtonRect } from './barNav';
 import type { PlayerKey } from './keys';
-import { ActionBar, ErrorCard, QualityBadge, fullscreenActions, moveHighlight, moveVertical, playerStyles as styles, sleepAction, splitHighlight, statsActions, useQuality, type Action } from './parts';
+import { ActionBar, ErrorCard, QualityBadge, SeekTrack, fullscreenActions, moveHighlight, moveVertical, playerStyles as styles, sleepAction, splitHighlight, statsActions, useQuality, type Action } from './parts';
 import { clampSeek, seekStep } from './seek';
 import { livePlayer, type LiveSession, type Replay } from './store';
 import { useTrackChoice } from './trackChoice';
@@ -168,6 +168,19 @@ export function ReplayPlayer({ session, replay }: { session: LiveSession; replay
     setTarget(next);
     clearTimeout(seekTimer.current);
     seekTimer.current = setTimeout(() => jump(next), SEEK_COMMIT_MS);
+  };
+
+  /** Dragging on the progress line (finger / mouse): show the target, jump when let go (SeekTrack). */
+  const scrubAt = (fraction: number) => clampSeek(programme.start + fraction * (programme.end - programme.start), programme, Date.now());
+  const scrub = (fraction: number) => {
+    clearTimeout(seekTimer.current);
+    presses.current = 0;
+    setTarget(scrubAt(fraction));
+    showOverlay();
+  };
+  const cancelScrub = () => {
+    setTarget(null);
+    showOverlay();
   };
 
   const togglePause = () => {
@@ -449,10 +462,10 @@ export function ReplayPlayer({ session, replay }: { session: LiveSession; replay
               </Text>
               <View style={[styles.timeRow, styles.timeline, onTimeline && styles.timelineFocused]}>
                 <Text size={14} weight="semibold" color={target !== null ? colors.accentLight : colors.text}>{time(shown)}</Text>
-                <View style={[styles.track, onTimeline && styles.trackFocused]}>
+                <SeekTrack focused={onTimeline} onScrub={scrub} onScrubEnd={(f) => jump(scrubAt(f))} onCancel={cancelScrub}>
                   {available < 1 ? <View style={[local.available, { width: `${Math.round(available * 100)}%` }]} /> : null}
                   <View style={[styles.fill, onTimeline && styles.fillFocused, { width: `${Math.round(progress * 100)}%` }]} />
-                </View>
+                </SeekTrack>
                 <Text size={13} color={colors.textMuted}>{time(programme.end)}</Text>
               </View>
             </View>
