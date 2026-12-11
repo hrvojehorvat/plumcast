@@ -312,6 +312,7 @@ export function ReplayPlayer({ session, replay }: { session: LiveSession; replay
           textTrack={tracks.textTrack}
           url={url}
           live={false}
+          lengthSeconds={Math.ceil((programme.end - from) / 60_000) * 60}
           onBandwidth={(bps) => recordSpeed(session.playlistId, bps)}
           buffer={buffer}
           paused={paused}
