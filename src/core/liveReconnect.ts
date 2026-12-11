@@ -45,6 +45,6 @@ export function createLiveReconnect() {
  * (Media3 with MPEG-TS, which has no length), and those must not count as stuck; their drops still
  * arrive as an error or the stream's end.
  */
-export function isStuck(nowMs: number, lastMovedAt: number, seenMoving: boolean): boolean {
-  return seenMoving && nowMs - lastMovedAt >= STUCK_MS;
+export function isStuck(nowMs: number, lastMovedAt: number, seenMoving: boolean, stuckMs = STUCK_MS): boolean {
+  return seenMoving && nowMs - lastMovedAt >= stuckMs;
 }

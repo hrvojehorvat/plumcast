@@ -3,7 +3,7 @@
 // forwards GET/HEAD requests and passes the answer back with the headers the browser needs. It stores and
 // logs nothing. HLS playlists get their links rewritten so the pieces come through here too.
 // Request: /<ACCESS_CODE>/<http|https>/<host[:port]>/<path>?<query> (src/core/proxy.ts). Setup: .ai/docs/proxy.md.
-import { ACCESS_CODE, fetchableUrl, isBlockedHost, isHlsPlaylist, parseProxyPath, proxiedUrl, rewritePlaylist } from '../src/core/proxy';
+import { ACCESS_CODE, fetchableUrl, isBlockedHost, isHlsPlaylist, isReplayPlaylist, parseProxyPath, pieceLink, pieceRequest, proxiedUrl, rewritePlaylist, rewriteReplayPlaylist } from '../src/core/proxy';
 
 export interface Env {
   /** Secret (`wrangler secret put ACCESS_CODE`): without it every request is refused. */
@@ -19,6 +19,62 @@ const PASS_RESPONSE = ['content-type', 'content-length', 'content-range', 'accep
 /** Playlists are tiny; a bigger "m3u" is a channel list and passes through untouched. */
 const MAX_PLAYLIST_BYTES = 1_000_000;
 const MAX_REDIRECTS = 5;
+/** A replay playlist fetched for its pieces' current links is reused this long (its links live ~60 s). */
+const PLAYLIST_REUSE_MS = 20_000;
+
+type Followed = { upstream: Response; at: URL } | { refused: 403 | 502 | 508 };
+
+/**
+ * Fetches `target`, following redirects hop by hop: providers send streams on to a load balancer, often a bare IP
+ * (fetched by an sslip.io name, see fetchableUrl), and every hop must pass the same address check.
+ */
+async function follow(target: URL, method: string, headers: Headers): Promise<Followed> {
+  let at = target;
+  try {
+    for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+      const upstream = await fetch(fetchableUrl(at).href, { method, headers, redirect: 'manual' });
+      const location = upstream.headers.get('location');
+      if (upstream.status < 300 || upstream.status >= 400 || !location) return { upstream, at };
+      const next = new URL(location, at);
+      if ((next.protocol !== 'http:' && next.protocol !== 'https:') || isBlockedHost(next.hostname)) {
+        await upstream.body?.cancel();
+        return { refused: 403 };
+      }
+      await upstream.body?.cancel();
+      at = next;
+    }
+  } catch {
+    return { refused: 502 };
+  }
+  return { refused: 508 };
+}
+
+/** Recently fetched replay playlists, by address (this Worker instance only; nothing is stored anywhere). */
+const playlists = new Map<string, { text: string; base: string; at: number }>();
+
+/** A replay playlist with fresh piece links (reused for PLAYLIST_REUSE_MS), or why not. */
+async function freshPlaylist(playlist: URL, headers: Headers): Promise<{ text: string; base: string } | { refused: number }> {
+  const now = Date.now();
+  const kept = playlists.get(playlist.href);
+  if (kept && now - kept.at < PLAYLIST_REUSE_MS) return kept;
+  const got = await follow(playlist, 'GET', headers);
+  if ('refused' in got) return got;
+  if (!got.upstream.ok || !got.upstream.body) {
+    await got.upstream.body?.cancel();
+    return { refused: got.upstream.status === 404 ? 404 : 502 };
+  }
+  const head = await readUpTo(got.upstream.body, MAX_PLAYLIST_BYTES);
+  if (!head.done) {
+    await head.reader.cancel();
+    return { refused: 502 };
+  }
+  const text = new TextDecoder().decode(concat(head.chunks));
+  if (!isHlsPlaylist(text)) return { refused: 502 };
+  for (const [key, value] of playlists) if (now - value.at >= PLAYLIST_REUSE_MS) playlists.delete(key);
+  const entry = { text, base: got.at.href, at: now };
+  playlists.set(playlist.href, entry);
+  return entry;
+}
 
 function sameSecret(a: string, b: string): boolean {
   let diff = a.length ^ b.length;
@@ -126,25 +182,28 @@ export default {
       if (value) upstreamHeaders.set(name, value);
     }
 
-    // Redirects are followed here, hop by hop: providers send streams on to a load balancer, often a bare IP
-    // (fetched by an sslip.io name, see fetchableUrl), and every hop must pass the same address check.
-    let upstream: Response | null = null;
-    let at = parsed.target;
-    try {
-      for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
-        upstream = await fetch(fetchableUrl(at).href, { method: request.method, headers: upstreamHeaders, redirect: 'manual' });
-        const location = upstream.headers.get('location');
-        if (upstream.status < 300 || upstream.status >= 400 || !location) break;
-        const next = new URL(location, at);
-        if ((next.protocol !== 'http:' && next.protocol !== 'https:') || isBlockedHost(next.hostname)) return text(403, 'This address is not allowed.', headers);
-        await upstream.body?.cancel();
-        upstream = null;
-        at = next;
-      }
-    } catch {
-      return text(502, 'The proxy could not reach the server.', headers);
+    // A piece of a replay playlist: its current link, from a fresh copy of the playlist (src/core/proxy.ts).
+    let target = parsed.target;
+    const piece = pieceRequest(parsed.target);
+    if (piece) {
+      // The player's Range is for the piece, not the playlist.
+      const listHeaders = new Headers(upstreamHeaders);
+      listHeaders.delete('range');
+      listHeaders.delete('if-range');
+      const list = await freshPlaylist(piece.playlist, listHeaders);
+      if ('refused' in list) return text(list.refused, 'The replay piece could not be found.', headers);
+      const link = pieceLink(list.text, piece.index, list.base);
+      if (!link) return text(404, 'No such replay piece.', headers);
+      if ((link.protocol !== 'http:' && link.protocol !== 'https:') || isBlockedHost(link.hostname)) return text(403, 'This address is not allowed.', headers);
+      target = link;
     }
-    if (!upstream) return text(508, 'Too many redirects.', headers);
+
+    const got = await follow(target, request.method, upstreamHeaders);
+    if ('refused' in got) {
+      const why = { 403: 'This address is not allowed.', 502: 'The proxy could not reach the server.', 508: 'Too many redirects.' } as const;
+      return text(got.refused, why[got.refused], headers);
+    }
+    const { upstream, at } = got;
     for (const name of PASS_RESPONSE) {
       const value = upstream.headers.get(name);
       if (value && name !== 'cache-control') headers.set(name, value);
@@ -153,7 +212,7 @@ export default {
     const type = upstream.headers.get('content-type') ?? '';
     const length = Number(upstream.headers.get('content-length') ?? 0);
     const finalUrl = at.href;
-    const maybePlaylist = /mpegurl/i.test(type) || /\.m3u8$/i.test(parsed.target.pathname) || /\.m3u8$/i.test(new URL(finalUrl).pathname);
+    const maybePlaylist = !piece && (/mpegurl/i.test(type) || /\.m3u8$/i.test(parsed.target.pathname) || /\.m3u8$/i.test(new URL(finalUrl).pathname));
     if (request.method === 'GET' && upstream.ok && upstream.body && maybePlaylist && length <= MAX_PLAYLIST_BYTES) {
       const head = await readUpTo(upstream.body, MAX_PLAYLIST_BYTES);
       if (head.done) {
@@ -161,7 +220,10 @@ export default {
         if (isHlsPlaylist(body)) {
           headers.delete('content-length');
           const base = `${url.protocol}//${url.host}`;
-          return new Response(rewritePlaylist(body, finalUrl, (link) => proxiedUrl(base, secret, link)), { status: upstream.status, headers });
+          const toProxy = (link: string) => proxiedUrl(base, secret, link);
+          // A finished replay: its pieces go through "this playlist, piece N" (their own links die within a minute).
+          const rewritten = isReplayPlaylist(parsed.target) ? rewriteReplayPlaylist(body, parsed.target, finalUrl, toProxy) : rewritePlaylist(body, finalUrl, toProxy);
+          return new Response(rewritten, { status: upstream.status, headers });
         }
       }
       // Not a playlist after all (or bigger than one, e.g. an endless stream): pass on what was read, then the rest.

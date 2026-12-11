@@ -83,6 +83,42 @@ describe('proxy worker', () => {
     expect(sent).toBeGreaterThan(3);
   });
 
+  it('serves replay pieces from a fresh copy of the playlist (their own links die within a minute)', async () => {
+    const list = (token: string) =>
+      new Response(`#EXTM3U\n#EXT-X-TARGETDURATION:60\n#EXT-X-PLAYLIST-TYPE:VOD\n#EXTINF:60.0,\n/hls/${token}-0\n#EXTINF:60.0,\n/hls/${token}-1\n#EXT-X-ENDLIST\n`, {
+        headers: { 'content-type': 'application/x-mpegurl' },
+      });
+    const path = '/timeshift/u/p/60/2026-12-11:12-00/81.m3u8';
+    const spy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(new Response(null, { status: 302, headers: { location: 'http://lb.example/tsauth/old' } }))
+      .mockResolvedValueOnce(list('old'));
+    const text = await (await at(`/${CODE}/http/tv.example:8080${path}`, fromApp)).text();
+    const pieceLink = text.split('\n')[6];
+    expect(pieceLink).toBe(`${SELF}/${CODE}/http/tv.example:8080${path}?plumcast-piece=1`);
+
+    // Later: the playlist again (new links), then the piece from its new link, with the player's Range.
+    spy
+      .mockResolvedValueOnce(new Response(null, { status: 302, headers: { location: 'http://lb.example/tsauth/new' } }))
+      .mockResolvedValueOnce(list('fresh'))
+      .mockResolvedValueOnce(new Response('VIDEO', { status: 206, headers: { 'content-type': 'video/mp2t' } }));
+    const res = await at(pieceLink.slice(SELF.length), { headers: { ...fromApp.headers, range: 'bytes=100-' } });
+    expect(res.status).toBe(206);
+    expect(await res.text()).toBe('VIDEO');
+    expect(spy.mock.calls[2][0]).toBe(`http://tv.example:8080${path}`);
+    expect(new Headers(spy.mock.calls[2][1]?.headers).get('range')).toBeNull();
+    expect(spy.mock.calls[4][0]).toBe('http://lb.example/hls/fresh-1');
+    expect(new Headers(spy.mock.calls[4][1]?.headers).get('range')).toBe('bytes=100-');
+  });
+
+  it('refuses a replay piece whose current link points into a private network', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response('#EXTM3U\n#EXT-X-TARGETDURATION:60\n#EXTINF:60.0,\nhttp://10.0.0.5/hls/x\n#EXT-X-ENDLIST\n', { headers: { 'content-type': 'application/x-mpegurl' } }),
+    );
+    const res = await at(`/${CODE}/http/other.example/timeshift/u/p/60/2026-12-11:13-00/9.m3u8?plumcast-piece=0`, fromApp);
+    expect(res.status).toBe(403);
+  });
+
   it('passes an M3U channel list through unchanged', async () => {
     const list = '#EXTM3U\n#EXTINF:-1,Channel\nhttp://a.com/1.ts';
     upstream(list, { 'content-type': 'audio/x-mpegurl' }, 'http://a.com/get.php');
