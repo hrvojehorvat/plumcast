@@ -12,6 +12,7 @@ import { registerPlayerVideo } from './fullscreen';
 import { pacedLoader } from './pacedLoader';
 import { programmeSeconds, type Hole } from '../core/tsRepair';
 import { appleHls } from '../data/appleHls';
+import { freezeJump, freshFreeze } from '../core/freezeSkip';
 import { fileBuffer } from '../core/buffer';
 import { DEFAULT_AHEAD_S } from '../core/replayPacing';
 
@@ -54,6 +55,44 @@ function nextBufferedStart(buffered: TimeRanges, at: number): number | null {
     if (start > at + 0.05) return start + 0.05;
   }
   return null;
+}
+
+/** Replays in Apple's own player: jumps over holes where it holds the picture (src/core/freezeSkip.ts). Returns the stop.
+ * New pictures are seen through requestVideoFrameCallback (Safari 15.4+); without it, nothing is watched. */
+function watchFreezes(el: HTMLVideoElement): (() => void) | undefined {
+  if (typeof el.requestVideoFrameCallback !== 'function') return undefined;
+  let state = freshFreeze(Date.now());
+  let frameId = 0;
+  const onFrame = () => {
+    state = { sawPicture: true, pictureAt: Date.now(), timeAtPicture: el.currentTime, jumps: 0 };
+    frameId = el.requestVideoFrameCallback(onFrame);
+  };
+  frameId = el.requestVideoFrameCallback(onFrame);
+  // A seek (the user's or a jump) starts the wait for a picture again from its target.
+  const onSeeking = () => {
+    state = { ...state, pictureAt: Date.now(), timeAtPicture: el.currentTime };
+  };
+  // Full screen opened / closed: pictures must show up in the new mode before the watch acts.
+  const onMode = () => {
+    state = freshFreeze(Date.now());
+  };
+  const id = setInterval(() => {
+    const to = freezeJump(state, { now: Date.now(), currentTime: el.currentTime, duration: el.duration, playing: !el.paused && !el.seeking && !el.ended, readyState: el.readyState });
+    if (to === null) return;
+    console.warn(`[player] picture held at ${el.currentTime.toFixed(1)} s, jumping to ${to.toFixed(1)} s`);
+    state = { ...state, jumps: state.jumps + 1 };
+    el.currentTime = to;
+  }, 100);
+  el.addEventListener('seeking', onSeeking);
+  el.addEventListener('webkitbeginfullscreen', onMode);
+  el.addEventListener('webkitendfullscreen', onMode);
+  return () => {
+    clearInterval(id);
+    el.cancelVideoFrameCallback(frameId);
+    el.removeEventListener('seeking', onSeeking);
+    el.removeEventListener('webkitbeginfullscreen', onMode);
+    el.removeEventListener('webkitendfullscreen', onMode);
+  };
 }
 
 export function Video({ url, muted, fullscreenTarget, live = true, paused, style, onPlaying, onBuffering, onError, onProgress, onEnd, startAt, seek, onDuration, onSize, liveBuffer, lengthSeconds, buffer, streamKey, onPausedChange }: VideoProps) {
@@ -176,7 +215,9 @@ export function Video({ url, muted, fullscreenTarget, live = true, paused, style
       destroy = () => hls.destroy();
     } else {
       el.src = src;
+      const stopFreezeWatch = !live && kind === 'hls' ? watchFreezes(el) : undefined;
       destroy = () => {
+        stopFreezeWatch?.();
         el.removeAttribute('src');
         el.load();
       };
