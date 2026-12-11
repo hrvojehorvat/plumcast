@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useLockSpatialNavigation } from 'react-tv-space-navigation';
 import { formatDay } from '../core/format';
-import { nextReplay, replayReachedEnd, replaySkipped, replayState, replayStreamStart, REPLAY_REWIND_MS } from '../core/catchup';
+import { nextReplay, replayReachedEnd, replayState, replayStreamStart, REPLAY_REWIND_MS } from '../core/catchup';
 import { isHlsUrl } from '../core/streams';
 import { findReplay, useArchive } from '../data/catchup';
 import { useNow, useNowNext } from '../data/epg';
@@ -37,10 +37,6 @@ const TEN_MIN = 10 * 60_000;
 const STUCK_CHECK_MS = 2000;
 /** Apple's player (HLS replays) waits out a stall by itself: only a much longer standstill counts as stuck. */
 const APPLE_STUCK_MS = 30_000;
-/** A skip at the same spot as the last one (within this) means that piece can't be had: then it plays on. */
-const SAME_SKIP_MS = 15_000;
-/** Progress reports still at the skipped spot are ignored this long while the rewind lands. */
-const REWIND_WAIT_MS = 10_000;
 
 interface Playback {
   url: string | null;
@@ -216,37 +212,6 @@ export function ReplayPlayer({ session, replay }: { session: LiveSession; replay
 
   // The end: on to the next programme like TV, or live once the replay caught up with now. Once per stream:
   // the end can show in the position and then be reported too.
-  // The player skipping ahead by itself (Apple's player giving up on a replay piece): back to just before the spot.
-  // Apple's player (HLS replays) seeks back within the same stream; others open a new link there.
-  const [rewind, setRewind] = useState<{ seconds: number } | null>(null);
-  const tick = useRef<{ stream: string; seconds: number; wall: number } | null>(null);
-  const rewinding = useRef<{ stream: string; to: number; until: number } | null>(null);
-  const lastSkip = useRef<number | null>(null);
-  /** True when the report was a skip (handled here); the report is then not counted as playback. */
-  const handleSkip = (seconds: number): boolean => {
-    const stream = `${url}#${status.attempt}`;
-    const wall = Date.now();
-    const pending = rewinding.current;
-    if (pending && pending.stream === stream) {
-      if (seconds > pending.to + 2 && wall < pending.until) return true;
-      rewinding.current = null;
-    }
-    const prev = tick.current;
-    tick.current = { stream, seconds, wall };
-    if (!prev || prev.stream !== stream || status.base === null || !replaySkipped(prev.seconds, prev.wall, seconds, wall)) return false;
-    const lostAt = streamFrom + Math.max(0, prev.seconds - status.base) * 1000;
-    if (lastSkip.current !== null && Math.abs(lostAt - lastSkip.current) <= SAME_SKIP_MS) return false;
-    lastSkip.current = lostAt;
-    tick.current = prev;
-    console.warn(`[player] replay skipped ${Math.round(seconds - prev.seconds)} s by itself, rewinding`);
-    if (Platform.OS === 'web' && url && isHlsUrl(url)) {
-      const to = Math.max(status.base, prev.seconds - REPLAY_REWIND_MS / 1000);
-      rewinding.current = { stream, to, until: wall + REWIND_WAIT_MS };
-      setRewind({ seconds: to });
-    } else livePlayer.seek(clampSeek(lostAt - reopenRewindMs, programme, wall));
-    return true;
-  };
-
   const finished = useRef<string | null>(null);
   const finish = () => {
     const stream = `${url}#${status.attempt}`;
@@ -385,7 +350,6 @@ export function ReplayPlayer({ session, replay }: { session: LiveSession; replay
           onBandwidth={(bps) => recordSpeed(session.playlistId, bps)}
           buffer={buffer}
           paused={paused}
-          seek={Platform.OS === 'web' ? rewind : undefined}
           style={StyleSheet.absoluteFill}
           onPlaying={() => {
             // The picture (re)started: its first seconds don't count as stalls (src/core/stallWatch.ts).
@@ -406,7 +370,6 @@ export function ReplayPlayer({ session, replay }: { session: LiveSession; replay
             // Browser: positions count from where the picture started. Apple's player sits at 0 while loading, then starts
             // at 60 (this provider's first HLS piece claims a minute but holds almost nothing).
             if (Platform.OS === 'web' && !status.playing) return;
-            if (handleSkip(seconds)) return;
             const at = streamFrom + (status.base === null ? 0 : Math.max(0, seconds - status.base) * 1000);
             const state = replayState(at, furthest(), programme, Date.now());
             if (state !== 'playing') {
