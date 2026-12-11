@@ -1,6 +1,6 @@
 import mpegts from 'mpegts.js';
 import { aheadSeconds, secondsAhead, shouldWait } from '../core/replayPacing';
-import { createTsRepair } from '../core/tsRepair';
+import { createTsRepair, type Hole } from '../core/tsRepair';
 
 /**
  * mpegts.js loader for replays (`.ts` timeshift links). The provider sends a replay far faster than real time and
@@ -36,9 +36,10 @@ const WAIT_MS = 500;
 
 /**
  * `levelAheadS`: how far the Movie buffer level reads ahead (capped by aheadSeconds). `lengthS`: the stream's length
- * in seconds, when known (paces by bytes too).
+ * in seconds, when known (paces by bytes too). `onHole`: a hole in the recording was closed (the player adds its
+ * seconds back to the position).
  */
-export function pacedLoader(media: HTMLVideoElement, levelAheadS: number, lengthS: number | null): LoaderClass {
+export function pacedLoader(media: HTMLVideoElement, levelAheadS: number, lengthS: number | null, onHole?: (hole: Hole) => void): LoaderClass {
   const Base = mpegts.BaseLoader as unknown as LoaderClass;
   return class PacedLoader extends Base {
     static isSupported() {
@@ -97,7 +98,10 @@ export function pacedLoader(media: HTMLVideoElement, levelAheadS: number, length
           this._onContentLengthKnown?.(length);
         }
         const reader = res.body.getReader();
-        const repair = createTsRepair();
+        const repair = createTsRepair((hole) => {
+          console.warn(`[player] replay skips a ${Math.round(hole.seconds)} s hole in the recording`);
+          onHole?.(hole);
+        });
         const deliver = (bytes: Uint8Array) => {
           if (!bytes.length) return;
           const byteStart = this.delivered;

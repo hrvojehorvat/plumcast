@@ -34,7 +34,10 @@ const SEEK_COMMIT_MS = 1100;
 const RETRIES = 2;
 const RETRY_MS = 1500;
 const TEN_MIN = 10 * 60_000;
-const STUCK_CHECK_MS = 2000;
+const STUCK_CHECK_MS = 1000;
+/** Browser `.ts` replays: a picture standing still this long moves on to the next minute (gaps with video loaded
+ * after them are jumped at once in Video.web.tsx). */
+const TS_STUCK_MS = 4000;
 /** Apple's player (HLS replays) waits out a stall by itself: only a much longer standstill counts as stuck. */
 const APPLE_STUCK_MS = 30_000;
 
@@ -190,26 +193,6 @@ export function ReplayPlayer({ session, replay }: { session: LiveSession; replay
     }
   };
 
-  // Browser: a stream that stops sending without ending or failing (the provider or the proxy keeping the connection
-  // open) held the picture for good. Like live (src/core/liveReconnect.ts): a picture standing still for STUCK_MS is a
-  // drop, and a drop after the first minute carries on from there with a new link. Not on Android: Media3 waits after
-  // a stall until the buffer level's reserve is loaded (up to 60 s, src/core/buffer.ts), which would look stuck.
-  const moved = useRef({ at: 0, seconds: -1, seen: false });
-  const onErrorRef = useLatest(onError);
-  // Apple's player (HLS replays) waits out a stall by itself, so there only after APPLE_STUCK_MS.
-  const watchStuck = Platform.OS === 'web' && !!url && !paused && !status.ended && !failed;
-  const stuckMs = url && isHlsUrl(url) ? APPLE_STUCK_MS : undefined;
-  useEffect(() => {
-    if (!watchStuck) return;
-    moved.current = { at: Date.now(), seconds: -1, seen: false };
-    const id = setInterval(() => {
-      if (!isStuck(Date.now(), moved.current.at, moved.current.seen, stuckMs)) return;
-      moved.current = { at: Date.now(), seconds: -1, seen: false };
-      onErrorRef.current();
-    }, STUCK_CHECK_MS);
-    return () => clearInterval(id);
-  }, [watchStuck, stuckMs, url, status.attempt, onErrorRef]);
-
   // The end: on to the next programme like TV, or live once the replay caught up with now. Once per stream:
   // the end can show in the position and then be reported too.
   const finished = useRef<string | null>(null);
@@ -230,6 +213,34 @@ export function ReplayPlayer({ session, replay }: { session: LiveSession; replay
     update({ ended: true, playing: false });
     showOverlay();
   };
+
+  // Browser: a stream that stops sending without ending or failing (the provider or the proxy keeping the connection
+  // open) held the picture for good. A picture standing still for TS_STUCK_MS (no video loaded after it) carries on at
+  // once with a new link from the next minute (links have minute precision: from this minute would replay up to a
+  // minute); in the last minute it counts as the end. Not on Android: Media3 waits after a stall until the buffer
+  // level's reserve is loaded (up to 60 s, src/core/buffer.ts), which would look stuck.
+  const moved = useRef({ at: 0, seconds: -1, seen: false });
+  const onErrorRef = useLatest(onError);
+  // Apple's player (HLS replays) waits out a stall by itself, so there only after APPLE_STUCK_MS.
+  const watchStuck = Platform.OS === 'web' && !!url && !paused && !status.ended && !failed;
+  const stuckMs = url && isHlsUrl(url) ? APPLE_STUCK_MS : TS_STUCK_MS;
+  const onStuck = () => {
+    const at = clampSeek(furthest() + 60_000, programme, Date.now());
+    if (at > from) livePlayer.seek(at);
+    else finish();
+  };
+  const onStuckRef = useLatest(onStuck);
+  useEffect(() => {
+    if (!watchStuck) return;
+    moved.current = { at: Date.now(), seconds: -1, seen: false };
+    const id = setInterval(() => {
+      if (!isStuck(Date.now(), moved.current.at, moved.current.seen, stuckMs)) return;
+      moved.current = { at: Date.now(), seconds: -1, seen: false };
+      if (stuckMs === APPLE_STUCK_MS) onErrorRef.current();
+      else onStuckRef.current();
+    }, STUCK_CHECK_MS);
+    return () => clearInterval(id);
+  }, [watchStuck, stuckMs, url, status.attempt, onErrorRef, onStuckRef]);
 
   const actions: Action[] = [
     { key: 'pause', icon: paused || status.ended ? 'play' : 'pause', label: t(paused || status.ended ? 'player.play' : 'player.pause'), run: togglePause },
@@ -350,6 +361,7 @@ export function ReplayPlayer({ session, replay }: { session: LiveSession; replay
           onBandwidth={(bps) => recordSpeed(session.playlistId, bps)}
           buffer={buffer}
           paused={paused}
+          onPausedChange={setPaused}
           style={StyleSheet.absoluteFill}
           onPlaying={() => {
             // The picture (re)started: its first seconds don't count as stalls (src/core/stallWatch.ts).

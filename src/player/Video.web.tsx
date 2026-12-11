@@ -10,6 +10,7 @@ import type { VideoProps } from './types';
 import { useVideoOnScreen } from './videoActivity';
 import { registerPlayerVideo } from './fullscreen';
 import { pacedLoader } from './pacedLoader';
+import { programmeSeconds, type Hole } from '../core/tsRepair';
 import { appleHls } from '../data/appleHls';
 import { fileBuffer } from '../core/buffer';
 import { DEFAULT_AHEAD_S } from '../core/replayPacing';
@@ -38,10 +39,26 @@ mpegts.LoggingControl.applyConfig({
  */
 /** After iOS's own player closes: how long a pause Plumcast didn't ask for is undone (see the effect below). */
 const FULLSCREEN_EXIT_WATCH_MS = 6000;
+/** iOS pauses the video itself as its player closes (just before or after the close event): a pause this close to
+ * the close is iOS's, an earlier one the user's. */
+const FULLSCREEN_EXIT_PAUSE_MS = 1000;
+/** Replays: a picture standing still this long with later video loaded jumps to it. */
+const GAP_JUMP_MS = 1000;
 
-export function Video({ url, muted, fullscreenTarget, live = true, paused, style, onPlaying, onBuffering, onError, onProgress, onEnd, startAt, seek, onDuration, onSize, liveBuffer, lengthSeconds, buffer, streamKey }: VideoProps) {
+/** Where to jump when playback stands at the end of its loaded range (seconds): the start of the next range, or null
+ * (still inside loaded video, or nothing loaded after it). */
+function nextBufferedStart(buffered: TimeRanges, at: number): number | null {
+  for (let i = 0; i < buffered.length; i++) {
+    const start = buffered.start(i);
+    if (start <= at && buffered.end(i) > at + 0.5) return null;
+    if (start > at + 0.05) return start + 0.05;
+  }
+  return null;
+}
+
+export function Video({ url, muted, fullscreenTarget, live = true, paused, style, onPlaying, onBuffering, onError, onProgress, onEnd, startAt, seek, onDuration, onSize, liveBuffer, lengthSeconds, buffer, streamKey, onPausedChange }: VideoProps) {
   const ref = useRef<HTMLVideoElement>(null);
-  const callbacks = useLatest({ onPlaying, onBuffering, onError, onProgress, onEnd, onDuration, onSize });
+  const callbacks = useLatest({ onPlaying, onBuffering, onError, onProgress, onEnd, onDuration, onSize, onPausedChange });
   const pausedRef = useLatest(paused);
   const startRef = useLatest(startAt);
   const lengthRef = useLatest(lengthSeconds);
@@ -58,6 +75,8 @@ export function Video({ url, muted, fullscreenTarget, live = true, paused, style
       callbacks.current.onError?.(message);
     };
     let destroy = () => undefined as void;
+    // Holes the replay repair closed in this stream: the position reported is the programme's, holes included.
+    const holes: Hole[] = [];
 
     const kind = webPlayerFor(url);
     if (kind === 'mpegts' && mpegts.isSupported()) {
@@ -69,7 +88,7 @@ export function Video({ url, muted, fullscreenTarget, live = true, paused, style
         // froze the picture at every gap). Both clean up watched video so long viewing can't fill the browser's buffer.
         live
           ? { enableStashBuffer: true, stashInitialSize: 384 * 1024, liveBufferLatencyChasing: false, lazyLoad: false, ...CLEANUP }
-          : { lazyLoad: false, liveBufferLatencyChasing: false, ...CLEANUP, customLoader: pacedLoader(el, bufferRef.current ? fileBuffer(bufferRef.current).aheadMs / 1000 : DEFAULT_AHEAD_S, lengthRef.current ?? null) as unknown as Mpegts.CustomLoaderConstructor },
+          : { lazyLoad: false, liveBufferLatencyChasing: false, ...CLEANUP, customLoader: pacedLoader(el, bufferRef.current ? fileBuffer(bufferRef.current).aheadMs / 1000 : DEFAULT_AHEAD_S, lengthRef.current ?? null, (hole) => holes.push(hole)) as unknown as Mpegts.CustomLoaderConstructor },
       );
       player.on(mpegts.Events.ERROR, (type: string, detail: string) => fail(`${type}: ${detail}`));
       // A live stream has no end: the server closing it (another device took the account's one
@@ -82,7 +101,31 @@ export function Video({ url, muted, fullscreenTarget, live = true, paused, style
       }
       player.attachMediaElement(el);
       player.load();
+      // Replays: a picture standing still for a second while later video is already loaded (a gap the browser won't
+      // cross by itself, iPhone especially) jumps to that video at once.
+      let lastTime = -1;
+      let stillSince = 0;
+      const gapWatch = live
+        ? undefined
+        : setInterval(() => {
+            if (el.paused || el.seeking || el.ended) {
+              stillSince = 0;
+              return;
+            }
+            if (el.currentTime !== lastTime) {
+              lastTime = el.currentTime;
+              stillSince = Date.now();
+              return;
+            }
+            if (Date.now() - stillSince < GAP_JUMP_MS) return;
+            const next = nextBufferedStart(el.buffered, el.currentTime);
+            if (next === null) return;
+            console.warn(`[player] replay jumps a ${(next - el.currentTime).toFixed(1)} s gap`);
+            el.currentTime = next;
+            stillSince = Date.now();
+          }, 250);
       destroy = () => {
+        clearInterval(gapWatch);
         player.pause();
         player.unload();
         player.detachMediaElement();
@@ -155,7 +198,7 @@ export function Video({ url, muted, fullscreenTarget, live = true, paused, style
     };
     const onWaiting = () => callbacks.current.onBuffering?.(true);
     const onMediaError = () => fail(el.error?.message || `Media error ${el.error?.code ?? ''}`);
-    const onTime = () => callbacks.current.onProgress?.(el.currentTime);
+    const onTime = () => callbacks.current.onProgress?.(programmeSeconds(el.currentTime, holes));
     const onEnded = () => callbacks.current.onEnd?.();
     const onMeta = () => {
       if (Number.isFinite(el.duration) && el.duration > 0) callbacks.current.onDuration?.(el.duration);
@@ -202,9 +245,10 @@ export function Video({ url, muted, fullscreenTarget, live = true, paused, style
   }, [muted]);
 
   // iPhone: the picture can go into iOS's own player (players register for the Full screen button). Closing it (✕ /
-  // Done) pauses the video, and on the user's iPhone it stopped again a moment after playing on (Plumcast still showed
-  // Pause): for a few seconds after closing, a pause Plumcast didn't ask for is undone, and a picture that stands still
-  // is moved to the same spot and played (restarts a frozen picture). Paused in Plumcast: left alone.
+  // Done) keeps the state it had there: paused there stays paused here (Plumcast's Play/Pause follows,
+  // onPausedChange), playing plays on. iOS pauses the video itself as it closes, and on the user's iPhone it stopped
+  // again a moment after playing on: so after closing from playing, for a few seconds a pause Plumcast didn't ask for
+  // is undone, and a picture that stands still is moved to the same spot and played (restarts a frozen picture).
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -212,6 +256,9 @@ export function Video({ url, muted, fullscreenTarget, live = true, paused, style
     let until = 0;
     let lastTime = -1;
     let watch: ReturnType<typeof setInterval> | undefined;
+    let inFullscreen = false;
+    /** When the video was last paused inside iOS's player (0: playing there). */
+    let pausedThereAt = 0;
     const wanted = () => !pausedRef.current && !el.ended && Date.now() < until;
     const playOn = () => {
       if (wanted() && el.paused) void el.play().catch(() => undefined);
@@ -229,22 +276,54 @@ export function Video({ url, muted, fullscreenTarget, live = true, paused, style
       }
       lastTime = el.currentTime;
     };
+    const onBegin = () => {
+      inFullscreen = true;
+      pausedThereAt = el.paused ? Date.now() - FULLSCREEN_EXIT_PAUSE_MS : 0;
+    };
+    const onPause = () => {
+      if (inFullscreen) pausedThereAt = Date.now();
+      else playOn();
+    };
+    const onPlay = () => {
+      if (inFullscreen) pausedThereAt = 0;
+    };
     const onEnd = () => {
+      inFullscreen = false;
+      clearInterval(watch);
+      // (Players without a pause, live: always play on.)
+      const pausedThere = !!callbacks.current.onPausedChange && pausedThereAt > 0 && Date.now() - pausedThereAt > FULLSCREEN_EXIT_PAUSE_MS;
+      if (pausedThere) {
+        until = 0;
+        if (!pausedRef.current) {
+          pausedRef.current = true;
+          callbacks.current.onPausedChange?.(true);
+        }
+        return;
+      }
+      if (!callbacks.current.onPausedChange && pausedRef.current) return;
+      if (pausedRef.current) {
+        // Played there after a pause in Plumcast: plays on here too.
+        pausedRef.current = false;
+        callbacks.current.onPausedChange?.(false);
+      }
       until = Date.now() + FULLSCREEN_EXIT_WATCH_MS;
       lastTime = -1;
       playOn();
-      clearInterval(watch);
       watch = setInterval(check, 1000);
     };
+    el.addEventListener('webkitbeginfullscreen', onBegin);
     el.addEventListener('webkitendfullscreen', onEnd);
-    el.addEventListener('pause', playOn);
+    el.addEventListener('pause', onPause);
+    el.addEventListener('play', onPlay);
     return () => {
       clearInterval(watch);
+      el.removeEventListener('webkitbeginfullscreen', onBegin);
       el.removeEventListener('webkitendfullscreen', onEnd);
-      el.removeEventListener('pause', playOn);
+      el.removeEventListener('pause', onPause);
+      el.removeEventListener('play', onPlay);
       unregister?.();
     };
-  }, [fullscreenTarget, pausedRef]);
+  }, [fullscreenTarget, pausedRef, callbacks]);
 
   return (
     <View style={[{ backgroundColor: '#000', overflow: 'hidden' }, style]}>

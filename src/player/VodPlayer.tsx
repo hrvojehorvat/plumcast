@@ -313,6 +313,7 @@ export function VodPlayer({ session }: { session: VodSession }) {
           url={url}
           live={false}
           paused={paused}
+          onPausedChange={setPaused}
           startAt={attempt.fromMs / 1000}
           seek={seekReq}
           style={StyleSheet.absoluteFill}
