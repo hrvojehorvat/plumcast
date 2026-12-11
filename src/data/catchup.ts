@@ -1,6 +1,5 @@
 import { useMemo } from 'react';
 import { catchupUrl, replayable, replayDays, replaySources } from '../core/catchup';
-import { allowedFormat } from '../core/streams';
 import { parseShortEpg, type Programme } from '../core/epg';
 import { shiftProgrammes } from '../core/guide';
 import { getJson } from '../core/http';
@@ -11,7 +10,7 @@ import { listChannels, recentlyAired, type AiredItem, type Channel } from './liv
 import { appFetch } from './net';
 import { probeStream } from './probe';
 import { readSecret, type Playlist } from './playlists';
-import { getPrefs, usePrefs } from './prefs';
+import { usePrefs } from './prefs';
 import { loginFor } from './session';
 import { useQuery } from '../ui/useQuery';
 import { useNow } from './epg';
@@ -103,16 +102,10 @@ export function useRecentlyAired(playlist: Playlist | null, categoryId: string |
   }, now);
 }
 
-/**
- * Replay link for a channel from `start` to `end` (null when it can't be built). Xtream replays use the stream
- * format setting, like live (only a format the account offers). In the browser HLS matters: the `.ts` replay
- * arrives far faster than real time and the server ignores byte ranges, so mpegts.js, resuming after a full
- * buffer, got the programme from its start again (picture back to the start, no sound; probe 2026-12-10).
- */
+/** Replay link for a channel from `start` to `end` (null when it can't be built). */
 export async function replayUrl(playlist: Playlist, channel: Channel, start: number, end: number): Promise<string | null> {
   const login = channel.url ? null : await loginFor(playlist);
-  const format = allowedFormat(getPrefs().streamFormat, playlist.account?.allowedFormats);
-  return catchupUrl(channel, login, playlist.account?.serverTimezone ?? null, start, end, Date.now(), format);
+  return catchupUrl(channel, login, playlist.account?.serverTimezone ?? null, start, end, Date.now());
 }
 
 export type ReplayFind = { url: string; source: Channel } | { url: null; reason: 'missing' | 'nolink' };

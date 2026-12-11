@@ -1,6 +1,5 @@
 import type { Programme } from './epg';
 import type { M3uCatchup } from './models';
-import type { StreamFormat } from './streams';
 import type { XtreamLogin } from './xtream';
 
 /** Catch-up (replays of past programmes): which programmes can be replayed and their stream URLs. */
@@ -144,13 +143,15 @@ const minutesOf = (start: number, end: number) => Math.max(1, Math.ceil((end - s
 // ---------------------------------------------------------------- Xtream
 
 /**
- * `/timeshift/USER/PASS/MINUTES/YYYY-MM-DD:HH-MM/ID.ts` (or `.m3u8`). Xtream panels read the start in the
- * server's own time zone (`server_info.timezone`), so it is written in that zone.
+ * `/timeshift/USER/PASS/MINUTES/YYYY-MM-DD:HH-MM/ID.ts`. Xtream panels read the start in the
+ * server's own time zone (`server_info.timezone`), so it is written in that zone. Always `.ts`, whatever the live
+ * format: the provider's `.m3u8` replays are pieces cut mid-packet, which break a frame at every piece (the browser's
+ * decoder fails on them; probe 2026-12-11). The browser reads `.ts` replays paced (src/player/pacedLoader.ts).
  */
-export function xtreamCatchupUrl(login: XtreamLogin, streamId: string, start: number, end: number, timeZone: string | null, format: StreamFormat = 'ts'): string {
+export function xtreamCatchupUrl(login: XtreamLogin, streamId: string, start: number, end: number, timeZone: string | null): string {
   const u = encodeURIComponent(login.username);
   const p = encodeURIComponent(login.password);
-  return `${login.server}/timeshift/${u}/${p}/${minutesOf(start, end)}/${xcTime(zonedParts(start, timeZone))}/${encodeURIComponent(streamId)}.${format}`;
+  return `${login.server}/timeshift/${u}/${p}/${minutesOf(start, end)}/${xcTime(zonedParts(start, timeZone))}/${encodeURIComponent(streamId)}.ts`;
 }
 
 // ---------------------------------------------------------------- M3U
@@ -246,11 +247,10 @@ export function catchupUrl(
   start: number,
   end: number,
   now: number,
-  format: StreamFormat = 'ts',
 ): string | null {
   if (replayDays(channel) === 0) return null;
   if (channel.url) return m3uCatchupUrl(channel, start, end, now);
-  return login ? xtreamCatchupUrl(login, channel.id, start, end, timeZone, format) : null;
+  return login ? xtreamCatchupUrl(login, channel.id, start, end, timeZone) : null;
 }
 
 // ---------------------------------------------------------------- copies of a channel
