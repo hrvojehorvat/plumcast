@@ -3,9 +3,26 @@
  * with garbage bytes at each joint (NOVA TV replays, probe 2026-12-11: a run of 0xFF where packets should start).
  * mpegts.js can't find its footing after that and drops the rest of the stream, and even with the garbage removed the
  * frame cut at the joint makes Chrome's decoder fail. So at a joint this drops the garbage and the cut frame, finds
- * the next packet boundary, and resumes the video at the next keyframe (audio carries on). The recording's own gap
- * stays: that part of the programme was never recorded.
+ * the next packet boundary, and resumes the video at the next keyframe (audio carries on).
+ *
+ * The recording's own gap (that part was never recorded) is closed: every timestamp after a hole is moved back by
+ * the hole's length, so the browser plays straight on instead of holding the last picture for as long as the hole
+ * lasts. Each closed hole is reported (`onHole`) so the player can add the skipped time back to its position
+ * (`programmeSeconds`). PCRs are left as they are: mpegts.js times by PTS/DTS only.
  */
+
+/** A closed hole: `at` seconds into the repaired stream (from its first timestamp), `seconds` of programme skipped. */
+export interface Hole {
+  at: number;
+  seconds: number;
+}
+
+/** Where the programme is at `mediaSeconds` of the repaired stream: the stream's time plus the holes before it. */
+export function programmeSeconds(mediaSeconds: number, holes: readonly Hole[]): number {
+  let out = mediaSeconds;
+  for (const h of holes) if (h.at <= mediaSeconds) out += h.seconds;
+  return out;
+}
 
 const PACKET = 188;
 const SYNC = 0x47;
@@ -14,6 +31,11 @@ const CONFIRM = 3;
 /** A video timestamp moving more than this (90 kHz ticks, 2 s) between frames is a joint without garbage. */
 const JUMP_TICKS = 2 * 90_000;
 const WRAP = 2 ** 33;
+/** After a closed hole the next part starts this long (90 kHz, 0.1 s) after the last timestamp before it: room for
+ * the last frame and for decode-order timestamps a little below the presentation ones. */
+const HOLE_GAP_TICKS = 9_000;
+const signed = (ticks: number) => ((((ticks % WRAP) + WRAP * 1.5) % WRAP) - WRAP / 2);
+const mod = (ticks: number) => ((ticks % WRAP) + WRAP) % WRAP;
 /** H.264 / H.265 / MPEG-2 video stream types in the PMT. */
 const VIDEO_TYPES = new Set([0x1b, 0x24, 0x02]);
 
@@ -39,7 +61,17 @@ function ptsOf(p: Uint8Array): number | null {
   const at = payloadAt(p);
   if (at + 14 > PACKET || p[at] !== 0 || p[at + 1] !== 0 || p[at + 2] !== 1 || !(p[at + 7] & 0x80)) return null;
   const b = p.subarray(at + 9, at + 14);
-  return ((b[0] >> 1) & 7) * 2 ** 30 + ((b[1] << 22) | ((b[2] >> 1) << 15) | (b[3] << 7) | (b[4] >> 1));
+  return readTime(b);
+}
+
+const readTime = (b: Uint8Array) => ((b[0] >> 1) & 7) * 2 ** 30 + ((b[1] << 22) | ((b[2] >> 1) << 15) | (b[3] << 7) | (b[4] >> 1));
+/** Writes a 33-bit PES time in place, keeping its 4-bit prefix and the marker bits. */
+function writeTime(b: Uint8Array, t: number) {
+  b[0] = (b[0] & 0xf0) | ((Math.floor(t / 2 ** 30) & 7) << 1) | 1;
+  b[1] = (t >> 22) & 0xff;
+  b[2] = (((t >> 15) & 0x7f) << 1) | 1;
+  b[3] = (t >> 7) & 0xff;
+  b[4] = ((t & 0x7f) << 1) | 1;
 }
 
 /** A video packet starting a keyframe: random access flag, or an IDR (H.264) / IRAP (H.265) picture in it. */
@@ -55,7 +87,7 @@ function isKeyframe(p: Uint8Array, h265: boolean): boolean {
   return false;
 }
 
-export function createTsRepair(): TsRepair {
+export function createTsRepair(onHole?: (hole: Hole) => void): TsRepair {
   let carry = new Uint8Array(0);
   let pmtPid = -1;
   let videoPid = -1;
@@ -68,6 +100,42 @@ export function createTsRepair(): TsRepair {
   /** Inside a run of garbage (it can span several chunks): counted as one joint. */
   let inGarbage = false;
   let lastPts: number | null = null;
+  /** Timestamps unwrapped against the first one; parts of the recording by where they start, each with its shift
+   * back (the holes before it). Packets go by their own time, so audio and video crossing a hole in either order
+   * each get the right shift. */
+  let firstTime: number | null = null;
+  let maxTime = 0;
+  const parts: { from: number; shift: number }[] = [{ from: -Infinity, shift: 0 }];
+
+  /** Moves a frame-starting packet's PTS (and DTS) back by the holes before it; closes a new hole first. */
+  const retime = (p: Uint8Array) => {
+    if (!startsUnit(p)) return;
+    const raw = ptsOf(p);
+    if (raw === null) return;
+    if (firstTime === null) firstTime = maxTime = raw;
+    const time = firstTime + signed(raw - firstTime);
+    if (time - maxTime > JUMP_TICKS) {
+      const before = parts[parts.length - 1].shift;
+      const skipped = time - maxTime - HOLE_GAP_TICKS;
+      parts.push({ from: (time + maxTime) / 2, shift: before + skipped });
+      onHole?.({ at: (maxTime - before - firstTime) / 90_000, seconds: skipped / 90_000 });
+    }
+    maxTime = Math.max(maxTime, time);
+    let shift = 0;
+    for (let i = parts.length - 1; i >= 0; i--) {
+      if (parts[i].from <= time) {
+        shift = parts[i].shift;
+        break;
+      }
+    }
+    if (!shift) return;
+    const at = payloadAt(p);
+    writeTime(p.subarray(at + 9, at + 14), mod(raw - shift));
+    if ((p[at + 7] & 0xc0) === 0xc0 && at + 19 <= PACKET) {
+      const dts = p.subarray(at + 14, at + 19);
+      writeTime(dts, mod(readTime(dts) - shift));
+    }
+  };
 
   const readTables = (p: Uint8Array) => {
     const pid = pidOf(p);
@@ -94,6 +162,8 @@ export function createTsRepair(): TsRepair {
 
   const take = (p: Uint8Array, out: Uint8Array[]) => {
     readTables(p);
+    const rawPts = startsUnit(p) ? ptsOf(p) : null;
+    retime(p);
     if (videoPid < 0 || pidOf(p) !== videoPid) {
       (held.length ? held : out).push(p);
       return;
@@ -101,12 +171,9 @@ export function createTsRepair(): TsRepair {
     if (startsUnit(p)) {
       // The recording jumps here without garbage: the frame before is cut and the next ones may refer to pictures
       // that aren't there, which Chrome's decoder fails on. Same repair as for garbage.
-      const pts = ptsOf(p);
+      const pts = rawPts;
       if (pts !== null) {
-        if (lastPts !== null && !waitKey) {
-          const diff = (((pts - lastPts) % WRAP) + WRAP * 1.5) % WRAP - WRAP / 2;
-          if (Math.abs(diff) > JUMP_TICKS) cut();
-        }
+        if (lastPts !== null && !waitKey && Math.abs(signed(pts - lastPts)) > JUMP_TICKS) cut();
         lastPts = pts;
       }
       if (waitKey && !isKeyframe(p, h265)) return;

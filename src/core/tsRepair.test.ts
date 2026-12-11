@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createTsRepair } from './tsRepair';
+import { createTsRepair, programmeSeconds, type Hole } from './tsRepair';
 
 const VIDEO = 256;
 const AUDIO = 257;
@@ -108,6 +108,42 @@ describe('replay stream repair', () => {
     // Frame 2 was the last before the cut (may be incomplete), 3 refers to missing pictures.
     expect(summary(out)).toEqual(['v1', 'v4', 'v5']);
     expect(repairs).toBe(1);
+  });
+
+  it('closes a hole: later timestamps move back by its length, audio and video alike, in either order', () => {
+    const timedAudio = (seconds: number) => packet(AUDIO, true, [...pes(seconds)]);
+    const bytes = concat([
+      ...head,
+      ...frame(0, 1, true),
+      timedAudio(0.02),
+      ...frame(0.04, 2),
+      timedAudio(68.01), // audio crosses the hole before the video
+      ...frame(68, 3),
+      ...frame(68.04, 4, true),
+      timedAudio(68.05),
+      ...frame(68.08, 5),
+    ]);
+    const holes: Hole[] = [];
+    const repair = createTsRepair((h) => holes.push(h));
+    const out = concat([repair.push(bytes), repair.flush()]);
+    const times: string[] = [];
+    for (let i = 0; i + 188 <= out.length; i += 188) {
+      if (!(out[i + 1] & 0x40)) continue;
+      const pid = ((out[i + 1] & 0x1f) << 8) | out[i + 2];
+      const at = i + (out[i + 3] & 0x20 ? 5 + out[i + 4] : 4);
+      if (pid !== VIDEO && pid !== AUDIO) continue;
+      const b = out.subarray(at + 9, at + 14);
+      const t = ((b[0] >> 1) & 7) * 2 ** 30 + ((b[1] << 22) | ((b[2] >> 1) << 15) | (b[3] << 7) | (b[4] >> 1));
+      times.push(`${pid === VIDEO ? 'v' : 'a'}${(t / 90_000).toFixed(2)}`);
+    }
+    // The hole (0.04 → 68.01) is closed to a 0.1 s step; frames 2 (cut) and 3 (refers to missing pictures) still go.
+    expect(times).toEqual(['v0.00', 'a0.02', 'a0.14', 'v0.17', 'a0.18', 'v0.21']);
+    expect(holes).toHaveLength(1);
+    expect(holes[0].at).toBeCloseTo(0.04);
+    expect(holes[0].seconds).toBeCloseTo(67.87);
+    // The player's position: programme time, the skipped part counted.
+    expect(programmeSeconds(0.03, holes)).toBeCloseTo(0.03);
+    expect(programmeSeconds(1, holes)).toBeCloseTo(68.87);
   });
 
   it('keeps small timestamp steps (B-frames come out of order)', () => {

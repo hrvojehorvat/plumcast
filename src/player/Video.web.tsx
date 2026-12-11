@@ -10,6 +10,7 @@ import type { VideoProps } from './types';
 import { useVideoOnScreen } from './videoActivity';
 import { registerPlayerVideo } from './fullscreen';
 import { pacedLoader } from './pacedLoader';
+import { programmeSeconds, type Hole } from '../core/tsRepair';
 import { appleHls } from '../data/appleHls';
 import { fileBuffer } from '../core/buffer';
 import { DEFAULT_AHEAD_S } from '../core/replayPacing';
@@ -58,6 +59,8 @@ export function Video({ url, muted, fullscreenTarget, live = true, paused, style
       callbacks.current.onError?.(message);
     };
     let destroy = () => undefined as void;
+    // Holes the replay repair closed in this stream: the position reported is the programme's, holes included.
+    const holes: Hole[] = [];
 
     const kind = webPlayerFor(url);
     if (kind === 'mpegts' && mpegts.isSupported()) {
@@ -69,7 +72,7 @@ export function Video({ url, muted, fullscreenTarget, live = true, paused, style
         // froze the picture at every gap). Both clean up watched video so long viewing can't fill the browser's buffer.
         live
           ? { enableStashBuffer: true, stashInitialSize: 384 * 1024, liveBufferLatencyChasing: false, lazyLoad: false, ...CLEANUP }
-          : { lazyLoad: false, liveBufferLatencyChasing: false, ...CLEANUP, customLoader: pacedLoader(el, bufferRef.current ? fileBuffer(bufferRef.current).aheadMs / 1000 : DEFAULT_AHEAD_S, lengthRef.current ?? null) as unknown as Mpegts.CustomLoaderConstructor },
+          : { lazyLoad: false, liveBufferLatencyChasing: false, ...CLEANUP, customLoader: pacedLoader(el, bufferRef.current ? fileBuffer(bufferRef.current).aheadMs / 1000 : DEFAULT_AHEAD_S, lengthRef.current ?? null, (hole) => holes.push(hole)) as unknown as Mpegts.CustomLoaderConstructor },
       );
       player.on(mpegts.Events.ERROR, (type: string, detail: string) => fail(`${type}: ${detail}`));
       // A live stream has no end: the server closing it (another device took the account's one
@@ -155,7 +158,7 @@ export function Video({ url, muted, fullscreenTarget, live = true, paused, style
     };
     const onWaiting = () => callbacks.current.onBuffering?.(true);
     const onMediaError = () => fail(el.error?.message || `Media error ${el.error?.code ?? ''}`);
-    const onTime = () => callbacks.current.onProgress?.(el.currentTime);
+    const onTime = () => callbacks.current.onProgress?.(programmeSeconds(el.currentTime, holes));
     const onEnded = () => callbacks.current.onEnd?.();
     const onMeta = () => {
       if (Number.isFinite(el.duration) && el.duration > 0) callbacks.current.onDuration?.(el.duration);
