@@ -11,7 +11,29 @@ import { showFullscreenButton, toggleFullscreen } from './fullscreen';
 import { trackFraction } from './seek';
 import { sleepUi } from './sleep';
 
-export type Action = { key: string; icon: IconName; label: string; run: () => void; filled?: boolean };
+/** `short`: shown next to the icon where the label is hidden (phones). `longPress`: a held tap / click. */
+export type Action = { key: string; icon: IconName; label: string; run: () => void; filled?: boolean; short?: string; longPress?: () => void };
+
+/** Step of the −/+ buttons in minutes. Shared by movies and replays, kept until the app closes. */
+let seekMinutes: 1 | 10 = 10;
+
+/**
+ * The −/+ buttons: a tap moves `seekMinutes`, holding either one (finger / mouse) switches both between
+ * 10 min and 1 min. `jump` gets the move in ms.
+ */
+export function useSeekActions(jump: (deltaMs: number) => void, t: (key: 'player.back10' | 'player.forward10' | 'player.back1' | 'player.forward1') => string): Action[] {
+  const [minutes, setMinutes] = useState(seekMinutes);
+  const toggle = () => {
+    seekMinutes = seekMinutes === 10 ? 1 : 10;
+    setMinutes(seekMinutes);
+  };
+  const ms = minutes * 60_000;
+  const short = String(minutes);
+  return [
+    { key: 'back', icon: 'rewind', label: t(minutes === 10 ? 'player.back10' : 'player.back1'), short, run: () => jump(-ms), longPress: toggle },
+    { key: 'fwd', icon: 'forward', label: t(minutes === 10 ? 'player.forward10' : 'player.forward1'), short, run: () => jump(ms), longPress: toggle },
+  ];
+}
 
 /**
  * Show / hide the playback stats corner (the same switch as Settings → Playback stats, so it stays for the
@@ -106,6 +128,9 @@ export function useQuality(stream: string): { quality: QualityLabel | null; onSi
   return { quality: seen?.stream === stream ? seen.label : null, onSize };
 }
 
+/** Browser: holding a button must not select text or open Safari's callout menu. */
+const noCallout = { userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none' } as unknown as ViewStyle;
+
 /** "4K" / "FHD" / "HD" / "SD" next to the title; nothing while unknown. */
 export function QualityBadge({ quality }: { quality: QualityLabel | null }) {
   if (!quality) return null;
@@ -135,11 +160,16 @@ export function ActionBar({
           accessibilityLabel={a.label}
           focusable={false}
           onPress={() => onRun(a)}
+          onLongPress={a.longPress ? () => onRun({ ...a, run: a.longPress! }) : undefined}
           onLayout={onButtonLayout ? (e) => onButtonLayout(i, e.nativeEvent.layout) : undefined}
-          style={[playerStyles.action, i === highlight && playerStyles.actionFocused]}
+          style={[playerStyles.action, i === highlight && playerStyles.actionFocused, a.longPress && Platform.OS === 'web' && noCallout]}
         >
           <Icon name={a.icon} size={20} color={i === highlight ? colors.text : colors.textSoft} filled={a.filled} />
-          {i === highlight || Platform.isTV || Platform.OS === 'web' ? <Text size={13} weight="medium">{a.label}</Text> : null}
+          {i === highlight || Platform.isTV || Platform.OS === 'web' ? (
+            <Text size={13} weight="medium" selectable={false}>{a.label}</Text>
+          ) : a.short ? (
+            <Text size={12} weight="medium" color={colors.textSoft}>{a.short}</Text>
+          ) : null}
         </Pressable>
       ))}
     </View>

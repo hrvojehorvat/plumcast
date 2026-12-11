@@ -147,6 +147,8 @@ export const en = {
   'player.pause': "Pause",
   'player.back10': "−10 min",
   'player.forward10': "+10 min",
+  'player.back1': "−1 min",
+  'player.forward1': "+1 min",
   'player.fromStart': "From start",
   'player.catchup': "Catch-up",
   'player.restart': "Start over",

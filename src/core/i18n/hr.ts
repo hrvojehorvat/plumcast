@@ -149,6 +149,8 @@ export const hr: Messages = {
   'player.pause': "Pauza",
   'player.back10': "−10 min",
   'player.forward10': "+10 min",
+  'player.back1': "−1 min",
+  'player.forward1': "+1 min",
   'player.fromStart': "Od početka",
   'player.catchup': "Arhiva",
   'player.restart': "Ispočetka",

@@ -149,6 +149,8 @@ export const de: Messages = {
   'player.pause': "Pause",
   'player.back10': "−10 Min.",
   'player.forward10': "+10 Min.",
+  'player.back1': "−1 Min.",
+  'player.forward1': "+1 Min.",
   'player.fromStart': "Von Anfang",
   'player.catchup': "Mediathek",
   'player.restart': "Neu starten",
