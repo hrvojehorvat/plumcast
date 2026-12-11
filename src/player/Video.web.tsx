@@ -36,13 +36,14 @@ mpegts.LoggingControl.applyConfig({
  * Browser playback (dev testing). MPEG-TS goes through mpegts.js, HLS through hls.js (or
  * natively in Safari); both feed a plain <video> via Media Source Extensions.
  */
-export function Video({ url, muted, fullscreenTarget, live = true, paused, style, onPlaying, onBuffering, onError, onProgress, onEnd, startAt, seek, onDuration, onSize, liveBuffer, lengthSeconds, buffer }: VideoProps) {
+export function Video({ url, muted, fullscreenTarget, live = true, paused, style, onPlaying, onBuffering, onError, onProgress, onEnd, startAt, seek, onDuration, onSize, liveBuffer, lengthSeconds, buffer, streamKey }: VideoProps) {
   const ref = useRef<HTMLVideoElement>(null);
   const callbacks = useLatest({ onPlaying, onBuffering, onError, onProgress, onEnd, onDuration, onSize });
   const pausedRef = useLatest(paused);
   const startRef = useLatest(startAt);
   const lengthRef = useLatest(lengthSeconds);
   const bufferRef = useLatest(buffer);
+  const mutedRef = useLatest(muted);
   useVideoOnScreen();
 
   useEffect(() => {
@@ -135,7 +136,9 @@ export function Video({ url, muted, fullscreenTarget, live = true, paused, style
       };
     }
 
-    // Autoplay with sound needs a recent key press or click; fall back to muted.
+    // Autoplay with sound needs a recent key press or click; fall back to muted. A <video> kept for the next stream
+    // (streamKey) may play with sound again: Safari allows it on an element once started from a tap.
+    el.muted = !!mutedRef.current;
     const play = () =>
       el.play().catch(() => {
         el.muted = true;
@@ -177,7 +180,7 @@ export function Video({ url, muted, fullscreenTarget, live = true, paused, style
       el.removeEventListener('resize', onResize);
       destroy();
     };
-  }, [url, live, callbacks, pausedRef, startRef, lengthRef, bufferRef, liveBuffer]);
+  }, [url, streamKey, live, callbacks, pausedRef, startRef, lengthRef, bufferRef, mutedRef, liveBuffer]);
 
   useEffect(() => {
     const el = ref.current;

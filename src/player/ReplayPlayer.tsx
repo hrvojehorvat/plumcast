@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useLockSpatialNavigation } from 'react-tv-space-navigation';
 import { formatDay } from '../core/format';
-import { nextReplay, replayReachedEnd, replayState } from '../core/catchup';
+import { nextReplay, replayReachedEnd, replayState, replayStreamStart } from '../core/catchup';
+import { isHlsUrl } from '../core/streams';
 import { findReplay, useArchive } from '../data/catchup';
 import { useNow, useNowNext } from '../data/epg';
 import { usePlaylists } from '../data/store';
@@ -34,6 +35,8 @@ const RETRIES = 2;
 const RETRY_MS = 1500;
 const TEN_MIN = 10 * 60_000;
 const STUCK_CHECK_MS = 2000;
+/** Apple's player (HLS replays) waits out a stall by itself: only a much longer standstill counts as stuck. */
+const APPLE_STUCK_MS = 30_000;
 
 interface Playback {
   url: string | null;
@@ -99,7 +102,9 @@ export function ReplayPlayer({ session, replay }: { session: LiveSession; replay
   const failed = url === null || status.failed;
   const [paused, setPaused] = useState(false);
 
-  const position = from + (status.base === null ? 0 : Math.max(0, status.seconds - status.base) * 1000);
+  // The stream plays from the start of its link's minute (Xtream), not from `from`.
+  const streamFrom = replayStreamStart(from, !!source && !source.url);
+  const position = streamFrom + (status.base === null ? 0 : Math.max(0, status.seconds - status.base) * 1000);
   // The furthest position played since this stream started at `from`. Where the stream stopped is decided by
   // this: a player can report 0 (or jump back) as a stream ends, and the end then looked like an early drop,
   // which replayed the programme from its start.
@@ -187,17 +192,19 @@ export function ReplayPlayer({ session, replay }: { session: LiveSession; replay
   // a stall until the buffer level's reserve is loaded (up to 60 s, src/core/buffer.ts), which would look stuck.
   const moved = useRef({ at: 0, seconds: -1, seen: false });
   const onErrorRef = useLatest(onError);
+  // Apple's player (HLS replays) waits out a stall by itself, so there only after APPLE_STUCK_MS.
   const watchStuck = Platform.OS === 'web' && !!url && !paused && !status.ended && !failed;
+  const stuckMs = url && isHlsUrl(url) ? APPLE_STUCK_MS : undefined;
   useEffect(() => {
     if (!watchStuck) return;
     moved.current = { at: Date.now(), seconds: -1, seen: false };
     const id = setInterval(() => {
-      if (!isStuck(Date.now(), moved.current.at, moved.current.seen)) return;
+      if (!isStuck(Date.now(), moved.current.at, moved.current.seen, stuckMs)) return;
       moved.current = { at: Date.now(), seconds: -1, seen: false };
       onErrorRef.current();
     }, STUCK_CHECK_MS);
     return () => clearInterval(id);
-  }, [watchStuck, url, status.attempt, onErrorRef]);
+  }, [watchStuck, stuckMs, url, status.attempt, onErrorRef]);
 
   // The end: on to the next programme like TV, or live once the replay caught up with now. Once per stream:
   // the end can show in the position and then be reported too.
@@ -325,7 +332,10 @@ export function ReplayPlayer({ session, replay }: { session: LiveSession; replay
       {url && buffer && !failed && !status.ended ? (
         <Video
           fullscreenTarget
-          key={`${url}#${status.attempt}`}
+          // Browser: one <video> for the whole replay. A new one per stream lost the sound in Safari (it allows sound only
+          // on an element started from a tap) and dropped iOS's full-screen player.
+          key={Platform.OS === 'web' ? 'replay' : `${url}#${status.attempt}`}
+          streamKey={`${url}#${status.attempt}`}
           onSize={onSize}
           onTracks={tracks.onTracks}
           audioTrack={tracks.audioTrack}
@@ -353,7 +363,10 @@ export function ReplayPlayer({ session, replay }: { session: LiveSession; replay
           onProgress={(seconds) => {
             const m = moved.current;
             if (seconds !== m.seconds) moved.current = { at: Date.now(), seconds, seen: m.seen || m.seconds !== -1 };
-            const at = from + (status.base === null ? 0 : Math.max(0, seconds - status.base) * 1000);
+            // Browser: positions count from where the picture started. Apple's player sits at 0 while loading, then starts
+            // at 60 (this provider's first HLS piece claims a minute but holds almost nothing).
+            if (Platform.OS === 'web' && !status.playing) return;
+            const at = streamFrom + (status.base === null ? 0 : Math.max(0, seconds - status.base) * 1000);
             const state = replayState(at, furthest(), programme, Date.now());
             if (state !== 'playing') {
               if (state === 'end') finish();

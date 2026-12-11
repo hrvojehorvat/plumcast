@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canReplay, canRestart, catchupUrl, nextReplay, replayReachedEnd, replayState, channelTwinKey, replaySources, fillTemplate, m3uCatchupUrl, replayable, replayDays, xtreamCatchupUrl, zonedParts, DAY_MS, DEFAULT_ARCHIVE_DAYS } from './catchup';
+import { canReplay, canRestart, catchupUrl, nextReplay, replayReachedEnd, replayState, replayStreamStart, channelTwinKey, replaySources, fillTemplate, m3uCatchupUrl, replayable, replayDays, xtreamCatchupUrl, zonedParts, DAY_MS, DEFAULT_ARCHIVE_DAYS } from './catchup';
 import type { Programme } from './epg';
 
 const login = { server: 'http://tv.example:8080', username: 'me', password: 'p@ss' };
@@ -170,6 +170,14 @@ describe('catch-up plays on like TV', () => {
     // Normal playback, and the small steps back players make.
     expect(replayState(a.start + 60_500, a.start + 60_000, a, now)).toBe('playing');
     expect(replayState(a.start + 55_000, a.start + 60_000, a, now)).toBe('playing');
+  });
+
+  it('counts Xtream replay positions from the whole minute the link starts at', () => {
+    const t = Date.UTC(2026, 10, 18, 19, 15, 42);
+    expect(replayStreamStart(t, true)).toBe(Date.UTC(2026, 10, 18, 19, 15, 0));
+    expect(replayStreamStart(Date.UTC(2026, 10, 18, 19, 15), true)).toBe(Date.UTC(2026, 10, 18, 19, 15));
+    // M3U templates can carry seconds.
+    expect(replayStreamStart(t, false)).toBe(t);
   });
 
   it('calls a replay ended by the furthest position reached, not where the player says it is', () => {

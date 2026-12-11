@@ -59,6 +59,15 @@ export function replayReachedEnd(reached: number, programme: Pick<Programme, 'en
   return Math.min(programme.end, now) - reached <= REPLAY_END_MARGIN_MS;
 }
 
+/**
+ * Where a replay stream really starts. Xtream timeshift links name a whole minute (no seconds), so a link asked for
+ * 20:15:42 plays from 20:15:00. Counting from 20:15:42 put the shown position up to 59 s ahead of the picture, and
+ * the next reconnect carried on from that wrong spot: up to a minute of the programme skipped each time.
+ */
+export function replayStreamStart(from: number, xtream: boolean): number {
+  return xtream ? Math.floor(from / 60_000) * 60_000 : from;
+}
+
 /** A stream going back this far did it by itself: every jump the viewer makes opens a new stream. */
 const RESTART_JUMP_MS = 30_000;
 

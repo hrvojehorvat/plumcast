@@ -32,9 +32,18 @@ const isHomeScreenApp = () =>
   typeof window !== 'undefined' &&
   ((navigator as Navigator & { standalone?: boolean }).standalone === true || window.matchMedia?.('(display-mode: standalone)').matches);
 
-/** iPhone in the browser: only the video itself can fill the screen. */
+/** An iPhone (or iPod): every browser there is Safari's engine. */
+const isIphone = () => typeof navigator !== 'undefined' && /iPhone|iPod/.test(navigator.userAgent);
+
+/**
+ * iPhone in the browser: only the video itself can fill the screen. Decided by the device too: an iPhone may list
+ * the page fullscreen functions without doing anything with them, which left the page with its bars and no button.
+ */
 const videoOnly = () =>
-  typeof HTMLVideoElement !== 'undefined' && !pageFullscreenSupported() && !isHomeScreenApp() && 'webkitEnterFullscreen' in HTMLVideoElement.prototype;
+  typeof HTMLVideoElement !== 'undefined' &&
+  !isHomeScreenApp() &&
+  'webkitEnterFullscreen' in HTMLVideoElement.prototype &&
+  (isIphone() || !pageFullscreenSupported());
 
 // ---- iPhone: the player's <video> in iOS's player ----
 
