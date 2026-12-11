@@ -1,11 +1,11 @@
 import mpegts from 'mpegts.js';
-import { secondsAhead, shouldWait } from '../core/replayPacing';
+import { aheadSeconds, secondsAhead, shouldWait } from '../core/replayPacing';
 
 /**
  * mpegts.js loader for replays (`.ts` timeshift links). The provider sends a replay far faster than real time and
  * ignores byte ranges (it answers 206, but from the first byte). mpegts.js's own loader reads as fast as the server
  * sends, the browser's buffer fills, mpegts.js stops and later resumes with a range request, and the programme
- * starts over without sound. This one reads only while the video holds less than `aheadS` seconds ahead (the server
+ * starts over without sound. This one reads only while the video holds less than the Movie buffer's seconds ahead (the server
  * waits meanwhile, like Media3 on Android; src/core/replayPacing.ts), and refuses to resume mid-way: that error makes the player open a new
  * link at the position reached instead. (The provider's HLS replays can't help: their pieces are cut mid-packet,
  * which breaks a frame at every piece in the browser's decoder; probe 2026-12-11.)
@@ -31,8 +31,11 @@ const Status = mpegts.LoaderStatus as unknown as Record<'kIdle' | 'kConnecting' 
 const Errors = mpegts.LoaderErrors as unknown as Record<'EXCEPTION' | 'HTTP_STATUS_CODE_INVALID' | 'EARLY_EOF', string>;
 const WAIT_MS = 500;
 
-/** `lengthS`: the stream's length in seconds, when known (paces by bytes too). */
-export function pacedLoader(media: HTMLVideoElement, aheadS: number, lengthS: number | null): LoaderClass {
+/**
+ * `levelAheadS`: how far the Movie buffer level reads ahead (capped by aheadSeconds). `lengthS`: the stream's length
+ * in seconds, when known (paces by bytes too).
+ */
+export function pacedLoader(media: HTMLVideoElement, levelAheadS: number, lengthS: number | null): LoaderClass {
   const Base = mpegts.BaseLoader as unknown as LoaderClass;
   return class PacedLoader extends Base {
     static isSupported() {
@@ -90,6 +93,7 @@ export function pacedLoader(media: HTMLVideoElement, aheadS: number, lengthS: nu
         const reader = res.body.getReader();
         for (;;) {
           const bytesPerSecond = this.contentLength && lengthS && lengthS > 0 ? this.contentLength / lengthS : null;
+          const aheadS = aheadSeconds(levelAheadS, bytesPerSecond);
           while (!signal.aborted && shouldWait(secondsAhead(media), this.received, bytesPerSecond, media.currentTime, aheadS)) {
             await new Promise((r) => setTimeout(r, WAIT_MS));
           }

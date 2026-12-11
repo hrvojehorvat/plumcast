@@ -25,3 +25,17 @@ export function shouldWait(ahead: number, received: number, bytesPerSecond: numb
   if (ahead > aheadS) return true;
   return bytesPerSecond !== null && received > bytesPerSecond * RATE_HEADROOM * (currentTime + aheadS);
 }
+
+/** Most video a browser keeps ahead (bytes): Chrome refuses more than ~150 MB per video buffer, iPhones less. */
+export const MAX_AHEAD_BYTES = 80 * 1024 * 1024;
+/** Read-ahead (seconds) when the buffer level isn't known. */
+export const DEFAULT_AHEAD_S = 60;
+
+/**
+ * Seconds to read ahead: the Movie buffer level's (src/core/buffer.ts), but no more than MAX_AHEAD_BYTES at the
+ * replay's average rate (a 5 Mb/s HD replay: ~2 min; 4K less), and never below MIN_AHEAD_S + 15.
+ */
+export function aheadSeconds(levelAheadS: number, bytesPerSecond: number | null): number {
+  const byBytes = bytesPerSecond ? MAX_AHEAD_BYTES / bytesPerSecond : Infinity;
+  return Math.max(MIN_AHEAD_S + 15, Math.min(levelAheadS, byBytes));
+}

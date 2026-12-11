@@ -40,7 +40,7 @@ export interface VideoProps {
   textTrack?: number | null;
   /** Web replays (.ts): the stream's length in seconds, so reading keeps just ahead of playback (src/player/pacedLoader.ts). */
   lengthSeconds?: number;
-  /** Files: how far to load ahead (src/core/buffer.ts); fixed for the stream. Default Small. */
+  /** Files: how far to load ahead (src/core/buffer.ts); fixed for the stream. Default Small. Web: replays (.ts) only. */
   buffer?: BufferLevel;
   /** Files: wait for HEAD_START_MS of video before playing (continuing on a slow connection). */
   headStart?: boolean;
