@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fetchableUrl, isBlockedHost, isHlsPlaylist, parseProxyPath, proxiedUrl, rewritePlaylist } from './proxy';
+import { PIECE_PARAM, fetchableUrl, isBlockedHost, isHlsPlaylist, isReplayPlaylist, parseProxyPath, pieceLink, pieceRequest, proxiedUrl, rewritePlaylist, rewriteReplayPlaylist } from './proxy';
 
 const BASE = 'https://proxy.example.workers.dev';
 const CODE = 'abcdefghijklmnop';
@@ -64,5 +64,38 @@ describe('fetchableUrl', () => {
   it('names bare IPs through sslip.io, keeping port, path and query', () => {
     expect(fetchableUrl(new URL('http://103.121.48.85:9090/movie/u/p/1.mkv?x=1')).href).toBe('http://103-121-48-85.sslip.io:9090/movie/u/p/1.mkv?x=1');
     expect(fetchableUrl(new URL('http://tv.example.com/x')).href).toBe('http://tv.example.com/x');
+  });
+});
+
+describe('replay pieces with short-lived links', () => {
+  const playlist = new URL('http://tv.example:8080/timeshift/me/pw/60/2026-12-11:12-00/81.m3u8');
+  const text = '#EXTM3U\n#EXT-X-TARGETDURATION:60\n#EXT-X-PLAYLIST-TYPE:VOD\n#EXTINF:60.0,\n/hls/aaa\n#EXTINF:60.0,\n/hls/bbb\n#EXT-X-ENDLIST\n';
+
+  it('knows replay playlists and their piece requests', () => {
+    expect(isReplayPlaylist(playlist)).toBe(true);
+    expect(isReplayPlaylist(new URL('http://tv.example:8080/live/me/pw/81.m3u8'))).toBe(false);
+    const piece = new URL(playlist.href);
+    piece.searchParams.set(PIECE_PARAM, '1');
+    expect(pieceRequest(piece)).toEqual({ playlist, index: 1 });
+    expect(pieceRequest(playlist)).toBeNull();
+    piece.searchParams.set(PIECE_PARAM, 'x');
+    expect(pieceRequest(piece)).toBeNull();
+  });
+
+  it('points each piece of a finished replay playlist at the playlist', () => {
+    const out = rewriteReplayPlaylist(text, playlist, 'http://lb.example/x/81.m3u8', (u) => `P(${u})`).split('\n');
+    expect(out[4]).toBe(`P(${playlist.href}?${PIECE_PARAM}=0)`);
+    expect(out[6]).toBe(`P(${playlist.href}?${PIECE_PARAM}=1)`);
+    expect(out[7]).toBe('#EXT-X-ENDLIST');
+  });
+
+  it('finds the current link of a piece', () => {
+    expect(pieceLink(text, 1, 'http://lb.example/x/81.m3u8')?.href).toBe('http://lb.example/hls/bbb');
+    expect(pieceLink(text, 2, 'http://lb.example/x/81.m3u8')).toBeNull();
+  });
+
+  it('leaves a playlist without an end to the usual rewrite', () => {
+    const live = text.replace('#EXT-X-ENDLIST\n', '');
+    expect(rewriteReplayPlaylist(live, playlist, 'http://lb.example/x/81.m3u8', (u) => `P(${u})`).split('\n')[4]).toBe('P(http://lb.example/hls/aaa)');
   });
 });

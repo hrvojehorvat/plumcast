@@ -99,3 +99,65 @@ export function rewritePlaylist(text: string, baseUrl: string, toProxy: (url: st
     })
     .join('\n');
 }
+
+// ---- Replay pieces with short-lived links ----
+// Some Xtream servers give each piece of a replay's HLS playlist a link that dies ~60 s after the playlist was
+// handed out (Nova TV, probe 2026-12-11). Apple's player reads a finished playlist once, so every piece it had not
+// loaded by then answered 404 and the replay held. The proxy points each piece at "this playlist, piece N" instead
+// and looks up the piece's current link when it is asked for.
+
+/** Query parameter the proxy adds to a replay playlist's address to mean one of its pieces. */
+export const PIECE_PARAM = 'plumcast-piece';
+
+/** An Xtream replay playlist: `/timeshift/USER/PASS/MINUTES/START/ID.m3u8`. */
+export function isReplayPlaylist(url: URL): boolean {
+  return /\/timeshift\/[^/]+\/[^/]+\/\d+\/[^/]+\/[^/]+\.m3u8$/i.test(url.pathname);
+}
+
+/** A request for piece N of a replay playlist: the playlist's own address and N; null otherwise. */
+export function pieceRequest(target: URL): { playlist: URL; index: number } | null {
+  const raw = target.searchParams.get(PIECE_PARAM);
+  if (raw === null || !/^\d{1,5}$/.test(raw) || !isReplayPlaylist(target)) return null;
+  const playlist = new URL(target.href);
+  playlist.searchParams.delete(PIECE_PARAM);
+  if (!playlist.search || playlist.search === '?') playlist.search = '';
+  return { playlist, index: Number(raw) };
+}
+
+/** The piece links of a playlist (lines that aren't tags), in order. */
+function pieceLines(text: string): string[] {
+  return text
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line && !line.startsWith('#'));
+}
+
+/** Piece N's current link in a playlist, made absolute against the address the playlist really came from. */
+export function pieceLink(text: string, index: number, baseUrl: string): URL | null {
+  const line = pieceLines(text)[index];
+  if (line === undefined) return null;
+  try {
+    return new URL(line, baseUrl);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * A finished replay playlist (with #EXT-X-ENDLIST) with each piece pointed at "`playlist`, piece N" through the
+ * proxy. Anything else gets the usual rewrite.
+ */
+export function rewriteReplayPlaylist(text: string, playlist: URL, baseUrl: string, toProxy: (url: string) => string): string {
+  if (!/#EXT-X-ENDLIST/.test(text)) return rewritePlaylist(text, baseUrl, toProxy);
+  let index = 0;
+  return text
+    .split(/\r?\n/)
+    .map((line) => {
+      const trimmed = line.trim();
+      if (!trimmed || trimmed.startsWith('#')) return line;
+      const piece = new URL(playlist.href);
+      piece.searchParams.set(PIECE_PARAM, String(index++));
+      return toProxy(piece.href);
+    })
+    .join('\n');
+}
