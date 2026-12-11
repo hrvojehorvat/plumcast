@@ -158,10 +158,10 @@ const minutesOf = (start: number, end: number) => Math.max(1, Math.ceil((end - s
 
 /**
  * `/timeshift/USER/PASS/MINUTES/YYYY-MM-DD:HH-MM/ID.ts` (or `.m3u8`). Xtream panels read the start in the server's own
- * time zone (`server_info.timezone`), so it is written in that zone. `.ts` everywhere except Apple's browsers without
- * Media Source (the stream format setting is for live only): this provider's `.m3u8` replays are pieces cut
- * mid-packet, which break a frame at every piece in Chrome (hls.js) but play cleanly in Apple's own player and Media3
- * (probes 2026-12-11). Browsers read `.ts` replays paced and repaired (src/player/pacedLoader.ts).
+ * time zone (`server_info.timezone`), so it is written in that zone. `.ts` everywhere except Apple's browsers (the
+ * stream format setting is for live only): this provider's `.m3u8` replays are pieces cut mid-packet, which break a
+ * frame at every piece in Chrome (hls.js) but play cleanly in Apple's own player and Media3 (probes 2026-12-11).
+ * Chrome reads `.ts` replays paced (src/player/pacedLoader.ts).
  */
 export function xtreamCatchupUrl(login: XtreamLogin, streamId: string, start: number, end: number, timeZone: string | null, format: StreamFormat = 'ts'): string {
   const u = encodeURIComponent(login.username);
