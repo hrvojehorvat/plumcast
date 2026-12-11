@@ -2,5 +2,7 @@
 export function enterFullscreen() {}
 export function exitFullscreen() {}
 export function toggleFullscreen() {}
-export function setPlayerVideo(_el: unknown) {}
+export function registerPlayerVideo(_el: unknown): () => void {
+  return () => {};
+}
 export const showFullscreenButton = () => false;

@@ -8,7 +8,7 @@ import { routeUrl } from '../data/net';
 import { useLatest } from '../ui/useQuery';
 import type { VideoProps } from './types';
 import { useVideoOnScreen } from './videoActivity';
-import { setPlayerVideo } from './fullscreen';
+import { registerPlayerVideo } from './fullscreen';
 import { pacedLoader } from './pacedLoader';
 import { appleHls } from '../data/appleHls';
 import { fileBuffer } from '../core/buffer';
@@ -198,18 +198,23 @@ export function Video({ url, muted, fullscreenTarget, live = true, paused, style
     if (ref.current) ref.current.muted = !!muted;
   }, [muted]);
 
-  // iPhone: the player's picture can go into iOS's own player. Leaving it (Done / ✕) pauses the video: play on.
+  // iPhone: the picture can go into iOS's own player (players register for the Full screen button). Closing it (✕ /
+  // Done) pauses the video: play on unless paused in Plumcast. iOS may pause again just after the event, so twice.
   useEffect(() => {
     const el = ref.current;
-    if (!el || !fullscreenTarget) return;
-    setPlayerVideo(el);
+    if (!el) return;
+    const unregister = fullscreenTarget ? registerPlayerVideo(el) : undefined;
+    const playOn = () => {
+      if (!pausedRef.current && el.paused) void el.play().catch(() => undefined);
+    };
     const onEnd = () => {
-      if (!pausedRef.current) void el.play().catch(() => undefined);
+      playOn();
+      setTimeout(playOn, 400);
     };
     el.addEventListener('webkitendfullscreen', onEnd);
     return () => {
       el.removeEventListener('webkitendfullscreen', onEnd);
-      setPlayerVideo(null);
+      unregister?.();
     };
   }, [fullscreenTarget, pausedRef]);
 
