@@ -36,6 +36,9 @@ mpegts.LoggingControl.applyConfig({
  * Browser playback (dev testing). MPEG-TS goes through mpegts.js, HLS through hls.js (or
  * natively in Safari); both feed a plain <video> via Media Source Extensions.
  */
+/** After iOS's own player closes: how long a pause Plumcast didn't ask for is undone (see the effect below). */
+const FULLSCREEN_EXIT_WATCH_MS = 6000;
+
 export function Video({ url, muted, fullscreenTarget, live = true, paused, style, onPlaying, onBuffering, onError, onProgress, onEnd, startAt, seek, onDuration, onSize, liveBuffer, lengthSeconds, buffer, streamKey }: VideoProps) {
   const ref = useRef<HTMLVideoElement>(null);
   const callbacks = useLatest({ onPlaying, onBuffering, onError, onProgress, onEnd, onDuration, onSize });
@@ -199,21 +202,46 @@ export function Video({ url, muted, fullscreenTarget, live = true, paused, style
   }, [muted]);
 
   // iPhone: the picture can go into iOS's own player (players register for the Full screen button). Closing it (✕ /
-  // Done) pauses the video: play on unless paused in Plumcast. iOS may pause again just after the event, so twice.
+  // Done) pauses the video, and on the user's iPhone it stopped again a moment after playing on (Plumcast still showed
+  // Pause): for a few seconds after closing, a pause Plumcast didn't ask for is undone, and a picture that stands still
+  // is moved to the same spot and played (restarts a frozen picture). Paused in Plumcast: left alone.
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
     const unregister = fullscreenTarget ? registerPlayerVideo(el) : undefined;
+    let until = 0;
+    let lastTime = -1;
+    let watch: ReturnType<typeof setInterval> | undefined;
+    const wanted = () => !pausedRef.current && !el.ended && Date.now() < until;
     const playOn = () => {
-      if (!pausedRef.current && el.paused) void el.play().catch(() => undefined);
+      if (wanted() && el.paused) void el.play().catch(() => undefined);
+    };
+    const check = () => {
+      if (!wanted()) {
+        clearInterval(watch);
+        return;
+      }
+      if (el.paused) playOn();
+      else if (el.currentTime === lastTime && el.readyState >= 2) {
+        const at = el.currentTime;
+        el.currentTime = at;
+        void el.play().catch(() => undefined);
+      }
+      lastTime = el.currentTime;
     };
     const onEnd = () => {
+      until = Date.now() + FULLSCREEN_EXIT_WATCH_MS;
+      lastTime = -1;
       playOn();
-      setTimeout(playOn, 400);
+      clearInterval(watch);
+      watch = setInterval(check, 1000);
     };
     el.addEventListener('webkitendfullscreen', onEnd);
+    el.addEventListener('pause', playOn);
     return () => {
+      clearInterval(watch);
       el.removeEventListener('webkitendfullscreen', onEnd);
+      el.removeEventListener('pause', playOn);
       unregister?.();
     };
   }, [fullscreenTarget, pausedRef]);
