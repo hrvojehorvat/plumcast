@@ -16,7 +16,7 @@ import { useLatest, useQuery } from '../ui/useQuery';
 import { useTimeFormat } from '../ui/useTimeFormat';
 import type { ButtonRect } from './barNav';
 import type { PlayerKey } from './keys';
-import { ActionBar, ErrorCard, QualityBadge, SeekTrack, fullscreenActions, moveHighlight, moveVertical, playerStyles as styles, sleepAction, splitHighlight, statsActions, useQuality, type Action } from './parts';
+import { ActionBar, ErrorCard, QualityBadge, SeekTrack, fullscreenActions, moveHighlight, moveVertical, playerStyles as styles, sleepAction, splitHighlight, statsActions, useQuality, useSeekActions, type Action } from './parts';
 import { clampSeek, seekStep } from './seek';
 import { livePlayer, type LiveSession, type Replay } from './store';
 import { useTrackChoice } from './trackChoice';
@@ -33,7 +33,6 @@ const SEEK_COMMIT_MS = 1100;
 /** Quiet retries before the error shows: providers often drop the first link after a seek. */
 const RETRIES = 2;
 const RETRY_MS = 1500;
-const TEN_MIN = 10 * 60_000;
 const STUCK_CHECK_MS = 1000;
 /** Browser `.ts` replays: a picture standing still this long moves on to the next minute (gaps with video loaded
  * after them are jumped at once in Video.web.tsx). */
@@ -255,10 +254,10 @@ export function ReplayPlayer({ session, replay }: { session: LiveSession; replay
     return () => clearInterval(id);
   }, [watchStuck, stuckMs, url, status.attempt, onErrorRef, onStuckRef]);
 
+  const seekActions = useSeekActions((d) => jump(position + d), t);
   const actions: Action[] = [
     { key: 'pause', icon: paused || status.ended ? 'play' : 'pause', label: t(paused || status.ended ? 'player.play' : 'player.pause'), run: togglePause },
-    { key: 'back', icon: 'rewind', label: t('player.back10'), run: () => jump(position - TEN_MIN) },
-    { key: 'fwd', icon: 'forward', label: t('player.forward10'), run: () => jump(position + TEN_MIN) },
+    ...seekActions,
     { key: 'start', icon: 'catchup', label: t('player.restart'), run: () => jump(programme.start) },
     { key: 'live', icon: 'live', label: t('player.goLive'), run: livePlayer.goLive },
     ...tracks.actions,

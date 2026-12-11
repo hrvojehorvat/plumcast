@@ -17,7 +17,7 @@ import { colors } from '../ui/tokens';
 import { useLatest, useQuery } from '../ui/useQuery';
 import type { ButtonRect } from './barNav';
 import type { PlayerKey } from './keys';
-import { ActionBar, ErrorCard, QualityBadge, SeekTrack, fullscreenActions, moveHighlight, moveVertical, playerStyles as styles, sleepAction, splitHighlight, statsActions, useQuality, type Action } from './parts';
+import { ActionBar, ErrorCard, QualityBadge, SeekTrack, fullscreenActions, moveHighlight, moveVertical, playerStyles as styles, sleepAction, splitHighlight, statsActions, useQuality, useSeekActions, type Action } from './parts';
 import { moviePlayer, type VodItem, type VodSession } from './store';
 import { useTrackChoice } from './trackChoice';
 import { usePlayerKeys } from './usePlayerKeys';
@@ -32,7 +32,6 @@ const SEEK_COMMIT_MS = 900;
 const SAVE_EVERY_MS = 10_000;
 const RETRIES = 2;
 const RETRY_MS = 1500;
-const TEN_MIN = 10 * 60_000;
 /** Seconds before the next episode starts by itself. */
 const NEXT_IN_S = 10;
 
@@ -231,11 +230,11 @@ export function VodPlayer({ session }: { session: VodSession }) {
     }
   };
 
+  const seekActions = useSeekActions((d) => jump(positionMs + d), t);
   const close: Action = { key: 'close', icon: 'close', label: t('player.close'), run: moviePlayer.close };
   const actions: Action[] = [
     { key: 'pause', icon: paused || ended ? 'play' : 'pause', label: t(paused || ended ? 'player.play' : 'player.pause'), run: togglePause },
-    { key: 'back', icon: 'rewind', label: t('player.back10'), run: () => jump(positionMs - TEN_MIN) },
-    { key: 'fwd', icon: 'forward', label: t('player.forward10'), run: () => jump(positionMs + TEN_MIN) },
+    ...seekActions,
     { key: 'start', icon: 'catchup', label: t('player.restart'), run: () => jump(0) },
     ...(next ? [{ key: 'nextEp', icon: 'next' as const, label: t('series.nextEpisode'), run: () => void playNext(session) }] : []),
     ...tracks.actions,
