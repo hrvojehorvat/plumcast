@@ -92,9 +92,29 @@ export function routeUrl(url: string): string {
   return url;
 }
 
+/** One check at a time, however many requests got a 401 together. */
+let codeCheck: Promise<void> | null = null;
+
+/**
+ * A 401 through the proxy: the proxy refusing the code (it was changed), or the provider refusing the account (the
+ * proxy passes the provider's answers on). Only the first asks for the code again, so the proxy is asked whether the
+ * saved code is still right; a provider refusal stays a provider error (a login problem, not the code screen).
+ */
+function recheckCode(code: string): Promise<void> {
+  codeCheck ??= fetch(`${WEB_PROXY}/${code}/ping`)
+    .then((res) => {
+      if (res.status === 401 && proxyCode === code) proxyAccess.forget();
+    })
+    .catch(() => undefined)
+    .finally(() => {
+      codeCheck = null;
+    });
+  return codeCheck;
+}
+
 export const appFetch: FetchLike = async (url, init) => {
   const routed = routeUrl(url);
   const res = await fetch(routed, init);
-  if (res.status === 401 && WEB_PROXY && routed.startsWith(WEB_PROXY)) proxyAccess.forget();
+  if (res.status === 401 && WEB_PROXY && proxyCode && routed.startsWith(WEB_PROXY)) void recheckCode(proxyCode);
   return res;
 };
