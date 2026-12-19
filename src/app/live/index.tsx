@@ -10,6 +10,8 @@ import { checkAccountBusy } from '../../live/accountBusy';
 import { CATEGORY_ITEM, CategoryRow } from '../../live/CategoryRow';
 import { ChannelRow, ROW_GAP, ROW_HEIGHT } from '../../live/ChannelRow';
 import { PreviewPane } from '../../live/PreviewPane';
+import { UndoBar } from '../../live/UndoBar';
+import { useUndoRemove } from '../../live/useUndoRemove';
 import { defaultCategory, useChannels, useDebounced, useLiveCategories, type CategoryItem } from '../../live/useLive';
 import { livePlayer, useLiveSession } from '../../player/store';
 import { Button } from '../../ui/Button';
@@ -154,25 +156,45 @@ function WideLive({ playlist }: { playlist: Playlist }) {
     live.setQuery('');
     setEditingIn(live.selected);
   };
-  const stopEdit = () => setEditingIn(null);
-  // After a removal the remote goes to the row that took its place (the last one at the end, Done when empty).
-  const focusAfter = useRef<number | null>(null);
+  // After a removal the remote goes to the row that took its place (the last one at the end, Done when empty);
+  // after Undo to the channel that came back.
+  const focusAfter = useRef<{ index: number } | { id: string } | null>(null);
   useEffect(() => {
-    const index = focusAfter.current;
-    if (index === null || !live.channels) return;
+    const target = focusAfter.current;
+    if (target === null || !live.channels) return;
     focusAfter.current = null;
+    const index = 'id' in target ? Math.max(0, live.channels.findIndex((c) => c.id === target.id)) : target.index;
     if (live.channels.length) channelList.current?.focus(Math.min(index, live.channels.length - 1));
     else doneRef.current?.focus();
   }, [live.channels]);
-  const remove = (channel: Channel) => {
+  // "Removed · Undo": when it runs out under the remote, the remote goes back to the list.
+  const undoFocused = useRef(false);
+  const undoBar = useUndoRemove(() => {
+    if (!undoFocused.current) return;
+    undoFocused.current = false;
+    if (live.channels?.length) channelList.current?.focus(Math.max(0, live.channels.findIndex((c) => c.id === lastChannel.current)));
+    else doneRef.current?.focus();
+  });
+  const stopEdit = () => {
+    undoBar.clear();
+    setEditingIn(null);
+  };
+  const remove = async (channel: Channel) => {
     if (!list) return;
-    focusAfter.current = Math.max(0, live.channels?.findIndex((c) => c.id === channel.id) ?? 0);
-    void removeFromList(list, playlist.id, channel.id);
+    focusAfter.current = { index: Math.max(0, live.channels?.findIndex((c) => c.id === channel.id) ?? 0) };
+    const removed = await removeFromList(list, playlist.id, channel.id);
+    if (removed) undoBar.show(removed, channel.name);
+  };
+  const undo = async () => {
+    undoFocused.current = false;
+    const restored = await undoBar.undo();
+    if (restored) focusAfter.current = { id: restored.channelId };
   };
   const clearAll = () => {
     setConfirmClear(false);
+    undoBar.clear();
     if (!list) return;
-    focusAfter.current = 0;
+    focusAfter.current = { index: 0 };
     void clearList(list, playlist.id);
   };
 
@@ -223,11 +245,22 @@ function WideLive({ playlist }: { playlist: Playlist }) {
         </View>
         {/* Own keys: the two rows are new elements (the remote order registers afresh; Edit's element isn't reused as Clear all). */}
         {editing ? (
-          <SpatialNavigationView key="editing" direction="horizontal" style={styles.editRow}>
-            <Button compact variant="primary" icon="check" label={t('common.done')} focusRef={doneRef} onPress={stopEdit} onFocus={() => setBackStep(stopEdit)} />
-            <Button compact icon="trash" label={t('live.clearAll')} disabled={!live.channels?.length} onPress={() => setConfirmClear(true)} onFocus={() => setBackStep(stopEdit)} />
-            <Text size={11} color={colors.textFaint} numberOfLines={1} style={styles.flex}>{t('live.editHint')}</Text>
-          </SpatialNavigationView>
+          <>
+            <SpatialNavigationView key="editing" direction="horizontal" style={styles.editRow}>
+              <Button compact variant="primary" icon="check" label={t('common.done')} focusRef={doneRef} onPress={stopEdit} onFocus={() => setBackStep(stopEdit)} />
+              <Button compact icon="trash" label={t('live.clearAll')} disabled={!live.channels?.length} onPress={() => setConfirmClear(true)} onFocus={() => setBackStep(stopEdit)} />
+            </SpatialNavigationView>
+            {/* Right above the list, so ▲ from the first channel reaches Undo. */}
+            <UndoBar
+              removedName={undoBar.last?.name ?? null}
+              onUndo={() => void undo()}
+              onFocus={() => {
+                undoFocused.current = true;
+                setBackStep(stopEdit);
+              }}
+              onBlur={() => (undoFocused.current = false)}
+            />
+          </>
         ) : (
           <SpatialNavigationView key="search" direction="horizontal" style={styles.editRow}>
             <View style={styles.flex}>
@@ -242,7 +275,7 @@ function WideLive({ playlist }: { playlist: Playlist }) {
               />
             </View>
             {list && live.category?.count ? (
-              <Button compact icon="edit" label={t('common.edit')} focusRef={editRef} onPress={startEdit} onFocus={() => setBackStep(toSelectedCategory)} />
+              <Button compact icon="trash" label={t('live.removeMode')} focusRef={editRef} onPress={startEdit} onFocus={() => setBackStep(toSelectedCategory)} />
             ) : null}
           </SpatialNavigationView>
         )}
@@ -261,7 +294,7 @@ function WideLive({ playlist }: { playlist: Playlist }) {
               scrollBehavior="stick-to-start"
               additionalItemsRendered={4}
               renderItem={({ item }: { item: Channel }) => (
-                <Focusable accessibilityLabel={editing ? t('live.removeChannel', { name: item.name }) : item.name} onSelect={() => (editing ? remove(item) : choose(item))} onFocus={() => {
+                <Focusable accessibilityLabel={editing ? t('live.removeChannel', { name: item.name }) : item.name} onSelect={() => (editing ? void remove(item) : choose(item))} onFocus={() => {
                     lastChannel.current = item.id;
                     setBackStep(editing ? stopEdit : toSelectedCategory);
                     setFocused(item);
