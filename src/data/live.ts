@@ -307,6 +307,51 @@ export async function addRecent(playlistId: number, channelId: string, now = Dat
   changed();
 }
 
+/** The two lists a channel can be removed from (Live TV only). */
+export type ChannelList = 'favorites' | 'recents';
+
+/** A removed list entry, kept so Undo can put it back in the same place. */
+export interface RemovedChannel {
+  list: ChannelList;
+  playlistId: number;
+  channelId: string;
+  /** `added_at` (favourites) or `watched_at` (recents), which sets the order. */
+  at: number;
+}
+
+const TIME_COLUMN: Record<ChannelList, string> = { favorites: 'added_at', recents: 'watched_at' };
+
+/** Removes one channel from a list. Null when it wasn't there. */
+export async function removeFromList(list: ChannelList, playlistId: number, channelId: string): Promise<RemovedChannel | null> {
+  const db = await getDb();
+  const row = await db.getFirstAsync<{ at: number }>(
+    `SELECT ${TIME_COLUMN[list]} AS at FROM ${list} WHERE playlist_id = ? AND kind = 'live' AND item_id = ?`,
+    playlistId, channelId,
+  );
+  if (!row) return null;
+  await db.runAsync(`DELETE FROM ${list} WHERE playlist_id = ? AND kind = 'live' AND item_id = ?`, playlistId, channelId);
+  changed();
+  return { list, playlistId, channelId, at: row.at };
+}
+
+/** Undo: puts a removed channel back with its old time. Keeps a newer entry if one came in since. */
+export async function restoreToList(removed: RemovedChannel) {
+  const db = await getDb();
+  await db.runAsync(
+    `INSERT OR IGNORE INTO ${removed.list} (playlist_id, kind, item_id, ${TIME_COLUMN[removed.list]}) VALUES (?, 'live', ?, ?)`,
+    removed.playlistId, removed.channelId, removed.at,
+  );
+  changed();
+}
+
+/** Empties a list for one playlist (no Undo). Returns how many entries went. */
+export async function clearList(list: ChannelList, playlistId: number): Promise<number> {
+  const db = await getDb();
+  const result = await db.runAsync(`DELETE FROM ${list} WHERE playlist_id = ? AND kind = 'live'`, playlistId);
+  changed();
+  return result.changes;
+}
+
 export async function countFavoritesAndRecents(playlistId: number): Promise<{ favorites: number; recent: number }> {
   const db = await getDb();
   const row = await db.getFirstAsync<{ favorites: number; recent: number }>(
