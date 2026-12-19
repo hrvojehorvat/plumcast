@@ -9,13 +9,13 @@ import { activePlaylist, usePlaylists } from '../../data/store';
 import { checkAccountBusy } from '../../live/accountBusy';
 import { CATEGORY_ITEM, CategoryRow } from '../../live/CategoryRow';
 import { ChannelRow, ROW_GAP, ROW_HEIGHT } from '../../live/ChannelRow';
+import { ClearAllDialog } from '../../live/ClearAllDialog';
 import { PreviewPane } from '../../live/PreviewPane';
 import { UndoBar } from '../../live/UndoBar';
 import { useUndoRemove } from '../../live/useUndoRemove';
 import { defaultCategory, useChannels, useDebounced, useLiveCategories, type CategoryItem } from '../../live/useLive';
 import { livePlayer, useLiveSession } from '../../player/store';
 import { Button } from '../../ui/Button';
-import { Dialog } from '../../ui/Dialog';
 import { Focusable } from '../../ui/Focusable';
 import { useI18n } from '../../ui/i18n';
 import { Icon } from '../../ui/Icon';
@@ -140,23 +140,6 @@ function useRemoveMode(playlist: Playlist, live: ReturnType<typeof useLiveScreen
   return { editing, canStart, start, stop, remove, undo, clearAll, confirmClear, setConfirmClear, removedName: undoBar.last?.name ?? null };
 }
 
-/** "Remove every channel from …?" before Clear all (it has no Undo). */
-function ClearAllDialog({ listName, onCancel, onClear }: { listName: string; onCancel: () => void; onClear: () => void }) {
-  const colors = useColors();
-  const { t } = useI18n();
-  return (
-    <Dialog
-      onClose={onCancel}
-      actions={[
-        { label: t('common.cancel'), onPress: onCancel },
-        { label: t('live.clearAll'), icon: 'trash', onPress: onClear },
-      ]}
-    >
-      <Text weight="semibold" size={18}>{t('live.clearConfirm', { list: listName })}</Text>
-      <Text size={14} color={colors.textSoft}>{t('live.clearConfirmNote')}</Text>
-    </Dialog>
-  );
-}
 
 // ---------------------------------------------------------------- TV / desktop
 
