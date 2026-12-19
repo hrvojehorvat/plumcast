@@ -6,6 +6,7 @@ import type { Lang } from '../core/i18n';
 import { LIVE_DELAYS, liveDelayMs, prefsForDelay, prefsForFormat, type LiveDelay } from '../core/liveDelay';
 import { allowedFormat, type StreamFormat } from '../core/streams';
 import { clearGuideCache } from '../data/guide';
+import { countFavoritesAndRecents, useLiveVersion, type ChannelList } from '../data/live';
 import { setPrefs, usePrefs } from '../data/prefs';
 import { checkForUpdates, hasUpdate, pressUpdate, updateButton, useUpdateState } from '../data/updates';
 import { activePlaylist, usePlaylists } from '../data/store';
@@ -17,6 +18,7 @@ import { Row } from '../ui/Screen';
 import { Segmented } from '../ui/Segmented';
 import { Text } from '../ui/Text';
 import { themed, useColors } from '../ui/theme';
+import { useQuery } from '../ui/useQuery';
 
 /** Language names in their own language, so anyone can find theirs. */
 const LANG_NAMES: Record<Lang, string> = { en: 'English', de: 'Deutsch', hr: 'Hrvatski' };
@@ -240,7 +242,30 @@ function UpdateSettings() {
 }
 
 /** Settings → Storage and About. */
-export function StorageAndAbout() {
+/**
+ * Clear recently watched / favorites (Live TV, active playlist). The confirm dialog is drawn by the
+ * screen (outside the scrolling content), so this only asks for it.
+ */
+function ChannelListSettings({ onClear }: { onClear: (list: ChannelList) => void }) {
+  const colors = useColors();
+  const styles = useStyles();
+  const { t } = useI18n();
+  const playlist = activePlaylist(usePlaylists());
+  const version = useLiveVersion();
+  const counts = useQuery(playlist ? String(playlist.id) : null, () => countFavoritesAndRecents(playlist!.id), version);
+  if (!playlist) return null;
+  return (
+    <View style={styles.subsection}>
+      <Text size={13} color={colors.textMuted} style={styles.hint}>{t('settings.listsHint', { playlist: playlist.name })}</Text>
+      <Row style={styles.center}>
+        <Button icon="trash" label={t('settings.clearRecent')} disabled={!counts?.recent} onPress={() => onClear('recents')} />
+        <Button icon="trash" label={t('settings.clearFavorites')} disabled={!counts?.favorites} onPress={() => onClear('favorites')} />
+      </Row>
+    </View>
+  );
+}
+
+export function StorageAndAbout({ onClearList }: { onClearList: (list: ChannelList) => void }) {
   const colors = useColors();
   const styles = useStyles();
   const { t } = useI18n();
@@ -266,6 +291,7 @@ export function StorageAndAbout() {
           <Button icon="trash" label={t('settings.clearCache')} busy={state === 'busy'} onPress={() => void clear()} />
           {state === 'done' ? <Text size={14} color={colors.textSoft}>{t('settings.cleared')}</Text> : null}
         </Row>
+        <ChannelListSettings onClear={onClearList} />
       </View>
       <View style={styles.section}>
         <Label>{t('settings.about')}</Label>
