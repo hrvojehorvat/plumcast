@@ -2,8 +2,8 @@ import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { FlatList, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { DefaultFocus, SpatialNavigationView, SpatialNavigationVirtualizedList, type SpatialNavigationVirtualizedListRef } from 'react-tv-space-navigation';
-import { FAVORITES, RECENT, type Channel } from '../../data/live';
+import { DefaultFocus, SpatialNavigationView, SpatialNavigationVirtualizedList, type SpatialNavigationNodeRef, type SpatialNavigationVirtualizedListRef } from 'react-tv-space-navigation';
+import { clearList, FAVORITES, RECENT, removeFromList, type Channel, type ChannelList } from '../../data/live';
 import type { Playlist } from '../../data/playlists';
 import { activePlaylist, usePlaylists } from '../../data/store';
 import { checkAccountBusy } from '../../live/accountBusy';
@@ -13,6 +13,7 @@ import { PreviewPane } from '../../live/PreviewPane';
 import { defaultCategory, useChannels, useDebounced, useLiveCategories, type CategoryItem } from '../../live/useLive';
 import { livePlayer, useLiveSession } from '../../player/store';
 import { Button } from '../../ui/Button';
+import { Dialog } from '../../ui/Dialog';
 import { Focusable } from '../../ui/Focusable';
 import { useI18n } from '../../ui/i18n';
 import { Icon } from '../../ui/Icon';
@@ -81,6 +82,11 @@ function emptyText(t: ReturnType<typeof useI18n>['t'], selected: string | null, 
   return t('live.noChannels');
 }
 
+/** The list a category's channels can be removed from: Favorites and Recent only. */
+function editableList(selected: string | null): ChannelList | null {
+  return selected === FAVORITES ? 'favorites' : selected === RECENT ? 'recents' : null;
+}
+
 // ---------------------------------------------------------------- TV / desktop
 
 /**
@@ -129,6 +135,47 @@ function WideLive({ playlist }: { playlist: Playlist }) {
     openRight();
   };
 
+  // Edit mode (Favorites / Recent): OK on a channel removes it. Tied to the category it started in,
+  // so choosing another category leaves it.
+  const list = editableList(live.selected);
+  const [editingIn, setEditingIn] = useState<string | null>(null);
+  const editing = list !== null && editingIn === live.selected;
+  const [confirmClear, setConfirmClear] = useState(false);
+  const editRef = useRef<SpatialNavigationNodeRef>(null);
+  const doneRef = useRef<SpatialNavigationNodeRef>(null);
+  // Entering puts the remote on Done, leaving on Edit (the button pressed just went away).
+  const entered = useRef(false);
+  useEffect(() => {
+    if (editing) doneRef.current?.focus();
+    else if (entered.current) editRef.current?.focus();
+    entered.current = editing;
+  }, [editing]);
+  const startEdit = () => {
+    live.setQuery('');
+    setEditingIn(live.selected);
+  };
+  const stopEdit = () => setEditingIn(null);
+  // After a removal the remote goes to the row that took its place (the last one at the end, Done when empty).
+  const focusAfter = useRef<number | null>(null);
+  useEffect(() => {
+    const index = focusAfter.current;
+    if (index === null || !live.channels) return;
+    focusAfter.current = null;
+    if (live.channels.length) channelList.current?.focus(Math.min(index, live.channels.length - 1));
+    else doneRef.current?.focus();
+  }, [live.channels]);
+  const remove = (channel: Channel) => {
+    if (!list) return;
+    focusAfter.current = Math.max(0, live.channels?.findIndex((c) => c.id === channel.id) ?? 0);
+    void removeFromList(list, playlist.id, channel.id);
+  };
+  const clearAll = () => {
+    setConfirmClear(false);
+    if (!list) return;
+    focusAfter.current = 0;
+    void clearList(list, playlist.id);
+  };
+
   return (
     <SpatialNavigationView direction="horizontal" style={styles.wide}>
       {/* Categories */}
@@ -174,15 +221,31 @@ function WideLive({ playlist }: { playlist: Playlist }) {
           <Text weight="semibold" size={tv.heading} numberOfLines={1} style={styles.flex}>{live.category?.name ?? ''}</Text>
           {live.channels ? <Text size={11} color={colors.textFaint}>{live.channels.length}</Text> : null}
         </View>
-        <SearchField
-          value={live.query}
-          onChangeText={live.setQuery}
-          placeholder={t('live.search', { category: live.category?.name ?? '' })}
-          onFocus={() => {
-            setBackStep(toSelectedCategory);
-            whenEnteredSideways(toLastChannel);
-          }}
-        />
+        {/* Own keys: the two rows are new elements (the remote order registers afresh; Edit's element isn't reused as Clear all). */}
+        {editing ? (
+          <SpatialNavigationView key="editing" direction="horizontal" style={styles.editRow}>
+            <Button compact variant="primary" icon="check" label={t('common.done')} focusRef={doneRef} onPress={stopEdit} onFocus={() => setBackStep(stopEdit)} />
+            <Button compact icon="trash" label={t('live.clearAll')} disabled={!live.channels?.length} onPress={() => setConfirmClear(true)} onFocus={() => setBackStep(stopEdit)} />
+            <Text size={11} color={colors.textFaint} numberOfLines={1} style={styles.flex}>{t('live.editHint')}</Text>
+          </SpatialNavigationView>
+        ) : (
+          <SpatialNavigationView key="search" direction="horizontal" style={styles.editRow}>
+            <View style={styles.flex}>
+              <SearchField
+                value={live.query}
+                onChangeText={live.setQuery}
+                placeholder={t('live.search', { category: live.category?.name ?? '' })}
+                onFocus={() => {
+                  setBackStep(toSelectedCategory);
+                  whenEnteredSideways(toLastChannel);
+                }}
+              />
+            </View>
+            {list && live.category?.count ? (
+              <Button compact icon="edit" label={t('common.edit')} focusRef={editRef} onPress={startEdit} onFocus={() => setBackStep(toSelectedCategory)} />
+            ) : null}
+          </SpatialNavigationView>
+        )}
         <View style={styles.listFill} onLayout={(e) => setChannelWidth(e.nativeEvent.layout.width)}>
           {live.channels === null || channelWidth === 0 ? (
             <Text size={13} color={colors.textMuted}>{t('live.loading')}</Text>
@@ -191,21 +254,21 @@ function WideLive({ playlist }: { playlist: Playlist }) {
           ) : (
             <SpatialNavigationVirtualizedList
               ref={channelList}
-              key={`${live.selected}|${live.debouncedQuery}`}
+              key={`${live.selected}|${live.debouncedQuery}|${editing}`}
               data={live.channels}
               itemSize={ROW_HEIGHT + ROW_GAP}
               orientation="vertical"
               scrollBehavior="stick-to-start"
               additionalItemsRendered={4}
               renderItem={({ item }: { item: Channel }) => (
-                <Focusable accessibilityLabel={item.name} onSelect={() => choose(item)} onFocus={() => {
+                <Focusable accessibilityLabel={editing ? t('live.removeChannel', { name: item.name }) : item.name} onSelect={() => (editing ? remove(item) : choose(item))} onFocus={() => {
                     lastChannel.current = item.id;
-                    setBackStep(toSelectedCategory);
+                    setBackStep(editing ? stopEdit : toSelectedCategory);
                     setFocused(item);
                   }}
                   style={{ width: channelWidth }}
                 >
-                  {({ isFocused }) => <ChannelRow channel={item} playlist={playlist} focused={isFocused} active={preview?.id === item.id} />}
+                  {({ isFocused }) => <ChannelRow channel={item} playlist={playlist} focused={isFocused} active={preview?.id === item.id} removable={editing} />}
                 </Focusable>
               )}
             />
@@ -224,6 +287,19 @@ function WideLive({ playlist }: { playlist: Playlist }) {
         onReplay={(channel, programme, from) => livePlayer.openReplay(playlist.id, live.channels ?? [channel], channel, programme, from)}
         onBack={toLastChannel}
       />
+
+      {confirmClear ? (
+        <Dialog
+          onClose={() => setConfirmClear(false)}
+          actions={[
+            { label: t('common.cancel'), onPress: () => setConfirmClear(false) },
+            { label: t('live.clearAll'), icon: 'trash', onPress: clearAll },
+          ]}
+        >
+          <Text weight="semibold" size={18}>{t('live.clearConfirm', { list: live.category?.name ?? '' })}</Text>
+          <Text size={14} color={colors.textSoft}>{t('live.clearConfirmNote')}</Text>
+        </Dialog>
+      ) : null}
     </SpatialNavigationView>
   );
 }
@@ -291,6 +367,7 @@ const useStyles = themed((colors) => ({
   categories: { flexBasis: tv.side, flexShrink: 1, minWidth: tv.sideMin, gap: 10 },
   listFill: { flex: 1, minHeight: 0, overflow: 'hidden' },
   editButton: { paddingTop: 8, flexDirection: 'row' },
+  editRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 40 },
   // Channels and the preview share the space 0.9 : 1 (the preview gets a bit more).
   channels: { flexGrow: 0.9, flexShrink: 1, flexBasis: 0, minWidth: tv.listMin, gap: 8, paddingTop: 2 },
   channelsHead: { height: 26, flexDirection: 'row', alignItems: 'center', gap: 8 },

@@ -34,12 +34,15 @@ export const ChannelRow = memo(function ChannelRow({
   playlist,
   focused,
   active,
+  removable,
 }: {
   channel: Channel;
   playlist: Playlist;
   focused: boolean;
   /** Playing in the preview. */
   active?: boolean;
+  /** Edit mode: a ✕ instead of the marks, OK removes the channel from the list. */
+  removable?: boolean;
 }) {
   const colors = useColors();
   const styles = useStyles();
@@ -62,8 +65,14 @@ export const ChannelRow = memo(function ChannelRow({
           </View>
         ) : null}
       </View>
-      {channel.archive ? <Icon name="archive" size={14} color={colors.textFaint} /> : null}
-      {channel.favorite ? <Icon name="star" size={14} color={colors.accentLight} filled /> : null}
+      {removable ? (
+        <Icon name="close" size={16} color={focused ? colors.text : colors.textMuted} />
+      ) : (
+        <>
+          {channel.archive ? <Icon name="archive" size={14} color={colors.textFaint} /> : null}
+          {channel.favorite ? <Icon name="star" size={14} color={colors.accentLight} filled /> : null}
+        </>
+      )}
     </View>
   );
 });
