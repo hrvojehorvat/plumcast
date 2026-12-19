@@ -116,6 +116,7 @@ export const en = {
   'live.removeMode': "Remove",
   'live.clearAll': "Clear all",
   'live.editHint': "OK removes a channel",
+  'live.editHintTouch': "Tap a channel to remove it",
   'live.removeChannel': "Remove {name}",
   'live.removed': "{name} removed",
   'live.clearConfirm': "Remove every channel from {list}?",

@@ -89,6 +89,75 @@ function editableList(selected: string | null): ChannelList | null {
   return selected === FAVORITES ? 'favorites' : selected === RECENT ? 'recents' : null;
 }
 
+/** Where the TV layout moves the remote after each step (the phone needs none). */
+interface RemoveFocus {
+  afterRemove?: (index: number) => void;
+  afterUndo?: (channelId: string) => void;
+  afterClear?: () => void;
+  /** "Removed · Undo" ran out on its own. */
+  undoExpired?: () => void;
+}
+
+/**
+ * Remove mode (Favorites / Recent): OK or a tap on a channel removes it, with Undo for a few seconds.
+ * Tied to the category it started in, so choosing another category leaves it.
+ */
+function useRemoveMode(playlist: Playlist, live: ReturnType<typeof useLiveScreen>, focus: RemoveFocus = {}) {
+  const list = editableList(live.selected);
+  const [editingIn, setEditingIn] = useState<string | null>(null);
+  const editing = list !== null && editingIn === live.selected;
+  const [confirmClear, setConfirmClear] = useState(false);
+  const undoBar = useUndoRemove(() => focus.undoExpired?.());
+
+  const start = () => {
+    live.setQuery('');
+    undoBar.clear();
+    setEditingIn(live.selected);
+  };
+  const stop = () => {
+    undoBar.clear();
+    setEditingIn(null);
+  };
+  const remove = async (channel: Channel) => {
+    if (!list) return;
+    focus.afterRemove?.(Math.max(0, live.channels?.findIndex((c) => c.id === channel.id) ?? 0));
+    const removed = await removeFromList(list, playlist.id, channel.id);
+    if (removed) undoBar.show(removed, channel.name);
+  };
+  const undo = async () => {
+    const restored = await undoBar.undo();
+    if (restored) focus.afterUndo?.(restored.channelId);
+  };
+  const clearAll = () => {
+    setConfirmClear(false);
+    undoBar.clear();
+    if (!list) return;
+    focus.afterClear?.();
+    void clearList(list, playlist.id);
+  };
+  /** Something to remove: shows the Remove button. */
+  const canStart = list !== null && !!live.category?.count;
+  return { editing, canStart, start, stop, remove, undo, clearAll, confirmClear, setConfirmClear, removedName: undoBar.last?.name ?? null };
+}
+
+/** "Remove every channel from …?" before Clear all (it has no Undo). */
+function ClearAllDialog({ listName, onCancel, onClear }: { listName: string; onCancel: () => void; onClear: () => void }) {
+  const colors = useColors();
+  const { t } = useI18n();
+  return (
+    <Dialog
+      onClose={onCancel}
+      actions={[
+        { label: t('common.cancel'), onPress: onCancel },
+        { label: t('live.clearAll'), icon: 'trash', onPress: onClear },
+      ]}
+    >
+      <Text weight="semibold" size={18}>{t('live.clearConfirm', { list: listName })}</Text>
+      <Text size={14} color={colors.textSoft}>{t('live.clearConfirmNote')}</Text>
+    </Dialog>
+  );
+}
+
 // ---------------------------------------------------------------- TV / desktop
 
 /**
@@ -137,28 +206,25 @@ function WideLive({ playlist }: { playlist: Playlist }) {
     openRight();
   };
 
-  // Edit mode (Favorites / Recent): OK on a channel removes it. Tied to the category it started in,
-  // so choosing another category leaves it.
-  const list = editableList(live.selected);
-  const [editingIn, setEditingIn] = useState<string | null>(null);
-  const editing = list !== null && editingIn === live.selected;
-  const [confirmClear, setConfirmClear] = useState(false);
+  // Remove mode: the remote moves to the row that took a removed channel's place (the last one at the
+  // end, Done when empty), after Undo to the channel that came back.
+  const focusAfter = useRef<{ index: number } | { id: string } | null>(null);
+  const undoFocused = useRef(false);
   const editRef = useRef<SpatialNavigationNodeRef>(null);
   const doneRef = useRef<SpatialNavigationNodeRef>(null);
-  // Entering puts the remote on Done, leaving on Edit (the button pressed just went away).
-  const entered = useRef(false);
-  useEffect(() => {
-    if (editing) doneRef.current?.focus();
-    else if (entered.current) editRef.current?.focus();
-    entered.current = editing;
-  }, [editing]);
-  const startEdit = () => {
-    live.setQuery('');
-    setEditingIn(live.selected);
-  };
-  // After a removal the remote goes to the row that took its place (the last one at the end, Done when empty);
-  // after Undo to the channel that came back.
-  const focusAfter = useRef<{ index: number } | { id: string } | null>(null);
+  const edit = useRemoveMode(playlist, live, {
+    afterRemove: (index) => (focusAfter.current = { index }),
+    afterUndo: (id) => (focusAfter.current = { id }),
+    afterClear: () => (focusAfter.current = { index: 0 }),
+    // Ran out under the remote: back to the list.
+    undoExpired: () => {
+      if (!undoFocused.current) return;
+      undoFocused.current = false;
+      if (live.channels?.length) channelList.current?.focus(Math.max(0, live.channels.findIndex((c) => c.id === lastChannel.current)));
+      else doneRef.current?.focus();
+    },
+  });
+  const editing = edit.editing;
   useEffect(() => {
     const target = focusAfter.current;
     if (target === null || !live.channels) return;
@@ -167,36 +233,13 @@ function WideLive({ playlist }: { playlist: Playlist }) {
     if (live.channels.length) channelList.current?.focus(Math.min(index, live.channels.length - 1));
     else doneRef.current?.focus();
   }, [live.channels]);
-  // "Removed · Undo": when it runs out under the remote, the remote goes back to the list.
-  const undoFocused = useRef(false);
-  const undoBar = useUndoRemove(() => {
-    if (!undoFocused.current) return;
-    undoFocused.current = false;
-    if (live.channels?.length) channelList.current?.focus(Math.max(0, live.channels.findIndex((c) => c.id === lastChannel.current)));
-    else doneRef.current?.focus();
-  });
-  const stopEdit = () => {
-    undoBar.clear();
-    setEditingIn(null);
-  };
-  const remove = async (channel: Channel) => {
-    if (!list) return;
-    focusAfter.current = { index: Math.max(0, live.channels?.findIndex((c) => c.id === channel.id) ?? 0) };
-    const removed = await removeFromList(list, playlist.id, channel.id);
-    if (removed) undoBar.show(removed, channel.name);
-  };
-  const undo = async () => {
-    undoFocused.current = false;
-    const restored = await undoBar.undo();
-    if (restored) focusAfter.current = { id: restored.channelId };
-  };
-  const clearAll = () => {
-    setConfirmClear(false);
-    undoBar.clear();
-    if (!list) return;
-    focusAfter.current = { index: 0 };
-    void clearList(list, playlist.id);
-  };
+  // Entering puts the remote on Done, leaving on Remove (the button pressed just went away).
+  const entered = useRef(false);
+  useEffect(() => {
+    if (editing) doneRef.current?.focus();
+    else if (entered.current) editRef.current?.focus();
+    entered.current = editing;
+  }, [editing]);
 
   return (
     <SpatialNavigationView direction="horizontal" style={styles.wide}>
@@ -247,16 +290,20 @@ function WideLive({ playlist }: { playlist: Playlist }) {
         {editing ? (
           <>
             <SpatialNavigationView key="editing" direction="horizontal" style={styles.editRow}>
-              <Button compact variant="primary" icon="check" label={t('common.done')} focusRef={doneRef} onPress={stopEdit} onFocus={() => setBackStep(stopEdit)} />
-              <Button compact icon="trash" label={t('live.clearAll')} disabled={!live.channels?.length} onPress={() => setConfirmClear(true)} onFocus={() => setBackStep(stopEdit)} />
+              <Button compact variant="primary" icon="check" label={t('common.done')} focusRef={doneRef} onPress={edit.stop} onFocus={() => setBackStep(edit.stop)} />
+              <Button compact icon="trash" label={t('live.clearAll')} disabled={!live.channels?.length} onPress={() => edit.setConfirmClear(true)} onFocus={() => setBackStep(edit.stop)} />
             </SpatialNavigationView>
             {/* Right above the list, so ▲ from the first channel reaches Undo. */}
             <UndoBar
-              removedName={undoBar.last?.name ?? null}
-              onUndo={() => void undo()}
+              removedName={edit.removedName}
+              hint={t('live.editHint')}
+              onUndo={() => {
+                undoFocused.current = false;
+                void edit.undo();
+              }}
               onFocus={() => {
                 undoFocused.current = true;
-                setBackStep(stopEdit);
+                setBackStep(edit.stop);
               }}
               onBlur={() => (undoFocused.current = false)}
             />
@@ -274,8 +321,8 @@ function WideLive({ playlist }: { playlist: Playlist }) {
                 }}
               />
             </View>
-            {list && live.category?.count ? (
-              <Button compact icon="trash" label={t('live.removeMode')} focusRef={editRef} onPress={startEdit} onFocus={() => setBackStep(toSelectedCategory)} />
+            {edit.canStart ? (
+              <Button compact icon="trash" label={t('live.removeMode')} focusRef={editRef} onPress={edit.start} onFocus={() => setBackStep(toSelectedCategory)} />
             ) : null}
           </SpatialNavigationView>
         )}
@@ -294,9 +341,9 @@ function WideLive({ playlist }: { playlist: Playlist }) {
               scrollBehavior="stick-to-start"
               additionalItemsRendered={4}
               renderItem={({ item }: { item: Channel }) => (
-                <Focusable accessibilityLabel={editing ? t('live.removeChannel', { name: item.name }) : item.name} onSelect={() => (editing ? void remove(item) : choose(item))} onFocus={() => {
+                <Focusable accessibilityLabel={editing ? t('live.removeChannel', { name: item.name }) : item.name} onSelect={() => (editing ? void edit.remove(item) : choose(item))} onFocus={() => {
                     lastChannel.current = item.id;
-                    setBackStep(editing ? stopEdit : toSelectedCategory);
+                    setBackStep(editing ? edit.stop : toSelectedCategory);
                     setFocused(item);
                   }}
                   style={{ width: channelWidth }}
@@ -321,18 +368,7 @@ function WideLive({ playlist }: { playlist: Playlist }) {
         onBack={toLastChannel}
       />
 
-      {confirmClear ? (
-        <Dialog
-          onClose={() => setConfirmClear(false)}
-          actions={[
-            { label: t('common.cancel'), onPress: () => setConfirmClear(false) },
-            { label: t('live.clearAll'), icon: 'trash', onPress: clearAll },
-          ]}
-        >
-          <Text weight="semibold" size={18}>{t('live.clearConfirm', { list: live.category?.name ?? '' })}</Text>
-          <Text size={14} color={colors.textSoft}>{t('live.clearConfirmNote')}</Text>
-        </Dialog>
-      ) : null}
+      {edit.confirmClear ? <ClearAllDialog listName={live.category?.name ?? ''} onCancel={() => edit.setConfirmClear(false)} onClear={edit.clearAll} /> : null}
     </SpatialNavigationView>
   );
 }
@@ -349,11 +385,17 @@ function PhoneLive({ playlist }: { playlist: Playlist }) {
   const { t } = useI18n();
   const insets = useSafeAreaInsets();
   const live = useLiveScreen(playlist);
+  const edit = useRemoveMode(playlist, live);
 
   return (
     <View style={[styles.phone, { paddingTop: insets.top + 12 }]}>
       <View style={styles.phoneHead}>
         <Text weight="bold" size={30} style={[styles.title, styles.flex]}>{t('nav.live')}</Text>
+        {edit.canStart && !edit.editing ? (
+          <Pressable accessibilityLabel={t('live.removeMode')} onPress={edit.start} hitSlop={10} style={styles.headIcon}>
+            <Icon name="trash" size={20} color={colors.textMuted} />
+          </Pressable>
+        ) : null}
         <Pressable accessibilityLabel={t('live.editCategories')} onPress={() => router.push('/live/categories')} hitSlop={10}>
           <Icon name="edit" size={20} color={colors.textMuted} />
         </Pressable>
@@ -368,9 +410,19 @@ function PhoneLive({ playlist }: { playlist: Playlist }) {
           );
         })}
       </ScrollView>
-      <View style={styles.phoneSearch}>
-        <SearchField value={live.query} onChangeText={live.setQuery} placeholder={t('live.search', { category: live.category?.name ?? '' })} />
-      </View>
+      {edit.editing ? (
+        <View style={styles.phoneEdit}>
+          <View style={styles.editRow}>
+            <Button compact variant="primary" icon="check" label={t('common.done')} onPress={edit.stop} />
+            <Button compact icon="trash" label={t('live.clearAll')} disabled={!live.channels?.length} onPress={() => edit.setConfirmClear(true)} />
+          </View>
+          <UndoBar removedName={edit.removedName} hint={t('live.editHintTouch')} onUndo={() => void edit.undo()} />
+        </View>
+      ) : (
+        <View style={styles.phoneSearch}>
+          <SearchField value={live.query} onChangeText={live.setQuery} placeholder={t('live.search', { category: live.category?.name ?? '' })} />
+        </View>
+      )}
       {live.channels && live.channels.length === 0 ? (
         <Text size={14} color={colors.textMuted} style={styles.phoneEmpty}>{emptyText(t, live.selected, live.debouncedQuery)}</Text>
       ) : (
@@ -380,14 +432,20 @@ function PhoneLive({ playlist }: { playlist: Playlist }) {
           contentContainerStyle={styles.phoneList}
           keyboardShouldPersistTaps="handled"
           renderItem={({ item }) => (
-            <Pressable onPress={() => live.open(item)} accessibilityLabel={item.name}>
-              <ChannelRow channel={item} playlist={playlist} focused={false} />
+            <Pressable
+              onPress={() => (edit.editing ? void edit.remove(item) : live.open(item))}
+              // A long press in Favorites / Recent starts remove mode (touch only: on TV a held OK is Plum).
+              onLongPress={edit.canStart && !edit.editing ? edit.start : undefined}
+              accessibilityLabel={edit.editing ? t('live.removeChannel', { name: item.name }) : item.name}
+            >
+              <ChannelRow channel={item} playlist={playlist} focused={false} removable={edit.editing} />
             </Pressable>
           )}
           getItemLayout={(_, index) => ({ length: ROW_HEIGHT + ROW_GAP, offset: (ROW_HEIGHT + ROW_GAP) * index, index })}
           ItemSeparatorComponent={() => <View style={{ height: ROW_GAP }} />}
         />
       )}
+      {edit.confirmClear ? <ClearAllDialog listName={live.category?.name ?? ''} onCancel={() => edit.setConfirmClear(false)} onClear={edit.clearAll} /> : null}
     </View>
   );
 }
@@ -412,6 +470,8 @@ const useStyles = themed((colors) => ({
   chip: { height: 36, paddingHorizontal: 14, justifyContent: 'center', borderRadius: radius.pill, backgroundColor: colors.glassStrong },
   chipOn: { backgroundColor: colors.accent },
   phoneSearch: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 12 },
+  phoneEdit: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 4 },
+  headIcon: { marginRight: 18 },
   phoneEmpty: { paddingHorizontal: 20, lineHeight: 20 },
   phoneList: { paddingHorizontal: 20, paddingBottom: 24 },
 }));

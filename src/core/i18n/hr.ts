@@ -118,6 +118,7 @@ export const hr: Messages = {
   'live.removeMode': "Ukloni",
   'live.clearAll': "Ukloni sve",
   'live.editHint': "OK uklanja kanal",
+  'live.editHintTouch': "Dodirni kanal da ga ukloniš",
   'live.removeChannel': "Ukloni {name}",
   'live.removed': "Uklonjeno: {name}",
   'live.clearConfirm': "Ukloniti sve kanale iz popisa {list}?",

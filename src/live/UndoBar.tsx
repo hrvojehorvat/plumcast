@@ -9,6 +9,7 @@ import { themed, useColors } from '../ui/theme';
 /** One line under the edit buttons: the hint, or "<channel> removed" with Undo for a few seconds. */
 export function UndoBar({
   removedName,
+  hint,
   onUndo,
   focusRef,
   onFocus,
@@ -16,6 +17,8 @@ export function UndoBar({
 }: {
   /** Null: shows the hint instead. */
   removedName: string | null;
+  /** Shown when nothing was just removed. */
+  hint: string;
   onUndo: () => void;
   focusRef?: Ref<SpatialNavigationNodeRef>;
   onFocus?: () => void;
@@ -35,7 +38,7 @@ export function UndoBar({
             <Button compact icon="undo" label={t('common.undo')} focusRef={focusRef} onPress={onUndo} onFocus={onFocus} onBlur={onBlur} />
           </>
         ) : (
-          <Text size={12} color={colors.textFaint} numberOfLines={1} style={styles.text}>{t('live.editHint')}</Text>
+          <Text size={12} color={colors.textFaint} numberOfLines={1} style={styles.text}>{hint}</Text>
         )}
       </View>
     </SpatialNavigationView>

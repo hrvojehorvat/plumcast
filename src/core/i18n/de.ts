@@ -118,6 +118,7 @@ export const de: Messages = {
   'live.removeMode': "Entfernen",
   'live.clearAll': "Alle entfernen",
   'live.editHint': "OK entfernt einen Sender",
+  'live.editHintTouch': "Tippe auf einen Sender, um ihn zu entfernen",
   'live.removeChannel': "{name} entfernen",
   'live.removed': "{name} entfernt",
   'live.clearConfirm': "Alle Sender aus {list} entfernen?",
