@@ -304,6 +304,8 @@ export const en = {
   'settings.listsHint': "Recently watched and favorite channels of {playlist} (Live TV). Clearing can't be undone.",
   'settings.clearRecent': "Clear recently watched",
   'settings.clearFavorites': "Clear favorites",
+  'settings.general': "General",
+  'settings.moviesGroup': "Movies, series and replays",
   'settings.about': "About",
   'settings.version': "Version {v}",
   'settings.aboutText': "Plumcast plays the playlists you add. It doesn't include any channels or content.",

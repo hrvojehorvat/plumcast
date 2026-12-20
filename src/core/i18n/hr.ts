@@ -306,6 +306,8 @@ export const hr: Messages = {
   'settings.listsHint': "Nedavno gledani i omiljeni kanali za {playlist} (TV uživo). Brisanje se ne može poništiti.",
   'settings.clearRecent': "Očisti nedavno gledano",
   'settings.clearFavorites': "Očisti favorite",
+  'settings.general': "Općenito",
+  'settings.moviesGroup': "Filmovi, serije i snimke",
   'settings.about': "O aplikaciji",
   'settings.version': "Verzija {v}",
   'settings.aboutText': "Plumcast reproducira playliste koje dodaš. Ne sadrži nikakve kanale ni sadržaj.",

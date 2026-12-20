@@ -11,7 +11,7 @@ import { Segmented } from '../ui/Segmented';
 import { Text } from '../ui/Text';
 import { themed, useColors } from '../ui/theme';
 
-/** Settings → TV guide: time correction, clock format, and updating the active playlist's guide. */
+/** Settings → TV guide: time correction and updating the active playlist's guide. */
 export function GuideSettings({ playlist }: { playlist: Playlist | null }) {
   const colors = useColors();
   const styles = useStyles();
@@ -30,18 +30,6 @@ export function GuideSettings({ playlist }: { playlist: Playlist | null }) {
           <Text weight="semibold" size={18} style={styles.value}>{t('settings.offsetValue', { n: shown })}</Text>
           <IconButton icon="plus" label={t('settings.offsetMore')} disabled={offset >= EPG_OFFSET_LIMIT} onPress={() => void setPrefs({ epgOffsetHours: offset + 1 })} />
         </Row>
-      </View>
-
-      <View style={styles.item}>
-        <Text weight="semibold" size={16}>{t('settings.clock')}</Text>
-        <Segmented
-          options={[
-            { value: '24', label: t('settings.clock24') },
-            { value: '12', label: t('settings.clock12') },
-          ]}
-          value={prefs.clock24 ? '24' : '12'}
-          onChange={(v) => void setPrefs({ clock24: v === '24' })}
-        />
       </View>
 
       {playlist ? (
@@ -103,7 +91,7 @@ function GuideAuto() {
 }
 
 const useStyles = themed((colors) => ({
-  root: { gap: 20, maxWidth: 640 },
+  root: { gap: 20 },
   item: { gap: 8 },
   hint: { lineHeight: 18 },
   stepper: { alignItems: 'center' },
