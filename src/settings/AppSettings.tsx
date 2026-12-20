@@ -23,62 +23,60 @@ import { useQuery } from '../ui/useQuery';
 /** Language names in their own language, so anyone can find theirs. */
 const LANG_NAMES: Record<Lang, string> = { en: 'English', de: 'Deutsch', hr: 'Hrvatski' };
 
-function Label({ children }: { children: string }) {
-  const colors = useColors();
+/** Settings → General: Language, Appearance (Dark default, Light, Same as device; src/ui/theme.ts), Clock, and (Android) the sleep timer turning the TV off. */
+export function GeneralSettings() {
   const styles = useStyles();
-  return <Text weight="semibold" size={13} color={colors.textMuted} style={styles.label}>{children.toUpperCase()}</Text>;
-}
-
-/** Settings → Appearance: Dark (default), Light, or Same as device (src/ui/theme.ts). */
-export function AppearanceSettings() {
   const { t } = useI18n();
-  const styles = useStyles();
-  const { appearance } = usePrefs();
+  const { lang, appearance, clock24 } = usePrefs();
   return (
     <View style={styles.section}>
-      <Label>{t('settings.appearance')}</Label>
-      <Segmented<'dark' | 'light' | 'device'>
-        options={[
-          { value: 'dark', label: t('settings.appearanceDark') },
-          { value: 'light', label: t('settings.appearanceLight') },
-          { value: 'device', label: t('settings.langDevice') },
-        ]}
-        value={appearance}
-        onChange={(v) => void setPrefs({ appearance: v })}
-      />
+      <View style={styles.item}>
+        <Text weight="semibold" size={16}>{t('settings.language')}</Text>
+        <Segmented<'device' | Lang>
+          options={[{ value: 'device', label: t('settings.langDevice') }, ...(Object.keys(LANG_NAMES) as Lang[]).map((l) => ({ value: l, label: LANG_NAMES[l] }))]}
+          value={lang ?? 'device'}
+          onChange={(v) => void setPrefs({ lang: v === 'device' ? null : v })}
+        />
+      </View>
+      <View style={styles.item}>
+        <Text weight="semibold" size={16}>{t('settings.appearance')}</Text>
+        <Segmented<'dark' | 'light' | 'device'>
+          options={[
+            { value: 'dark', label: t('settings.appearanceDark') },
+            { value: 'light', label: t('settings.appearanceLight') },
+            { value: 'device', label: t('settings.langDevice') },
+          ]}
+          value={appearance}
+          onChange={(v) => void setPrefs({ appearance: v })}
+        />
+      </View>
+      <View style={styles.item}>
+        <Text weight="semibold" size={16}>{t('settings.clock')}</Text>
+        <Segmented<'24' | '12'>
+          options={[
+            { value: '24', label: t('settings.clock24') },
+            { value: '12', label: t('settings.clock12') },
+          ]}
+          value={clock24 ? '24' : '12'}
+          onChange={(v) => void setPrefs({ clock24: v === '24' })}
+        />
+      </View>
+      <SleepTurnOff />
     </View>
   );
 }
 
-/** Settings → Language. */
-export function LanguageSettings() {
-  const styles = useStyles();
-  const { t } = useI18n();
-  const { lang } = usePrefs();
-  return (
-    <View style={styles.section}>
-      <Label>{t('settings.language')}</Label>
-      <Segmented<'device' | Lang>
-        options={[{ value: 'device', label: t('settings.langDevice') }, ...(Object.keys(LANG_NAMES) as Lang[]).map((l) => ({ value: l, label: LANG_NAMES[l] }))]}
-        value={lang ?? 'device'}
-        onChange={(v) => void setPrefs({ lang: v === 'device' ? null : v })}
-      />
-    </View>
-  );
-}
-
-/** Settings → Playback: how Xtream live channels are requested. */
-export function PlaybackSettings() {
+/** Settings → Live TV: how Xtream live channels are requested, the live delay and its stats. */
+export function LiveSettings() {
   const colors = useColors();
   const styles = useStyles();
   const { t } = useI18n();
-  const { streamFormat, liveDelay, liveStats, playbackStats, movieBuffer } = usePrefs();
+  const { streamFormat, liveDelay, liveStats } = usePrefs();
   // The delay needs HLS; an Xtream account that offers only MPEG-TS plays live without it.
   const playlist = activePlaylist(usePlaylists());
   const hlsOffered = allowedFormat('m3u8', playlist?.account?.allowedFormats) === 'm3u8';
   return (
     <View style={styles.section}>
-      <Label>{t('settings.playback')}</Label>
       <View style={styles.item}>
         <Text weight="semibold" size={16}>{t('settings.format')}</Text>
         <Text size={13} color={colors.textMuted} style={styles.hint}>{t('settings.formatHint')}</Text>
@@ -121,6 +119,18 @@ export function PlaybackSettings() {
           />
         </View>
       </View>
+    </View>
+  );
+}
+
+/** Settings → Movies, series and replays: how far ahead they load, and their stats. */
+export function MovieSettings() {
+  const colors = useColors();
+  const styles = useStyles();
+  const { t } = useI18n();
+  const { playbackStats, movieBuffer } = usePrefs();
+  return (
+    <View style={styles.section}>
       <View style={styles.item}>
         <Text weight="semibold" size={16}>{t('settings.buffer')}</Text>
         <Text size={13} color={colors.textMuted} style={styles.hint}>{t('settings.bufferHint')}</Text>
@@ -146,13 +156,12 @@ export function PlaybackSettings() {
           />
         </View>
       </View>
-      <SleepTurnOff />
     </View>
   );
 }
 
 /**
- * Settings → Playback → Sleep timer turns the TV off (src/player/screenOff.ts): On opens Android's permission
+ * Settings → General → Sleep timer turns the TV off (src/player/screenOff.ts): On opens Android's permission
  * screen, Off gives the permission back. Not on web; on a device without that screen, only a note.
  */
 function SleepTurnOff() {
@@ -241,7 +250,6 @@ function UpdateSettings() {
   );
 }
 
-/** Settings → Storage and About. */
 /**
  * Clear recently watched / favorites (Live TV, active playlist). The confirm dialog is drawn by the
  * screen (outside the scrolling content), so this only asks for it.
@@ -265,7 +273,8 @@ function ChannelListSettings({ onClear }: { onClear: (list: ChannelList) => void
   );
 }
 
-export function StorageAndAbout({ onClearList }: { onClearList: (list: ChannelList) => void }) {
+/** Settings → Storage: clear the guide cache, recently watched and favorites. */
+export function StorageSettings({ onClearList }: { onClearList: (list: ChannelList) => void }) {
   const colors = useColors();
   const styles = useStyles();
   const { t } = useI18n();
@@ -280,31 +289,36 @@ export function StorageAndAbout({ onClearList }: { onClearList: (list: ChannelLi
       setState('idle');
     }
   };
-  const version = Constants.expoConfig?.version ?? '';
-
   return (
-    <>
-      <View style={styles.section}>
-        <Label>{t('settings.storage')}</Label>
-        <Text size={13} color={colors.textMuted} style={styles.hint}>{t('settings.clearHint')}</Text>
-        <Row style={styles.center}>
-          <Button icon="trash" label={t('settings.clearCache')} busy={state === 'busy'} onPress={() => void clear()} />
-          {state === 'done' ? <Text size={14} color={colors.textSoft}>{t('settings.cleared')}</Text> : null}
-        </Row>
-        <ChannelListSettings onClear={onClearList} />
-      </View>
-      <View style={styles.section}>
-        <Label>{t('settings.about')}</Label>
-        <Text weight="semibold" size={16}>{`Plumcast${version ? ` · ${t('settings.version', { v: version })}` : ''}`}</Text>
-        <Text size={13} color={colors.textMuted} style={styles.hint}>{t('settings.aboutText')}</Text>
-        <UpdateSettings />
-      </View>
-    </>
+    <View style={[styles.section, styles.tight]}>
+      <Text weight="semibold" size={16}>{t('settings.clearCache')}</Text>
+      <Text size={13} color={colors.textMuted} style={styles.hint}>{t('settings.clearHint')}</Text>
+      <Row style={styles.center}>
+        <Button icon="trash" label={t('settings.clearCache')} busy={state === 'busy'} onPress={() => void clear()} />
+        {state === 'done' ? <Text size={14} color={colors.textSoft}>{t('settings.cleared')}</Text> : null}
+      </Row>
+      <ChannelListSettings onClear={onClearList} />
+    </View>
+  );
+}
+
+/** Settings → About: version, what Plumcast is, Check for updates. */
+export function AboutSettings() {
+  const colors = useColors();
+  const styles = useStyles();
+  const { t } = useI18n();
+  const version = Constants.expoConfig?.version ?? '';
+  return (
+    <View style={[styles.section, styles.tight]}>
+      <Text weight="semibold" size={16}>{`Plumcast${version ? ` · ${t('settings.version', { v: version })}` : ''}`}</Text>
+      <Text size={13} color={colors.textMuted} style={styles.hint}>{t('settings.aboutText')}</Text>
+      <UpdateSettings />
+    </View>
   );
 }
 
 const useStyles = themed((colors) => ({
-  section: { gap: 10, maxWidth: 640, marginTop: 16 },
+  section: { gap: 20 },
   label: { letterSpacing: 1 },
   item: { gap: 8 },
   hint: { lineHeight: 18 },
@@ -312,4 +326,5 @@ const useStyles = themed((colors) => ({
   nested: { gap: 8, marginTop: 6, marginLeft: 8, paddingLeft: 20, borderLeftWidth: 2, borderLeftColor: colors.accentSoft },
   center: { alignItems: 'center' },
   subsection: { marginTop: 8 },
+  tight: { gap: 10 },
 }));

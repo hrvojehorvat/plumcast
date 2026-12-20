@@ -306,6 +306,8 @@ export const de: Messages = {
   'settings.listsHint': "Zuletzt gesehene und Lieblingssender von {playlist} (Live-TV). Das Leeren kann nicht rückgängig gemacht werden.",
   'settings.clearRecent': "Zuletzt gesehen leeren",
   'settings.clearFavorites': "Favoriten leeren",
+  'settings.general': "Allgemein",
+  'settings.moviesGroup': "Filme, Serien und Wiederholungen",
   'settings.about': "Über",
   'settings.version': "Version {v}",
   'settings.aboutText': "Plumcast spielt die Playlists ab, die du hinzufügst. Es enthält keine Sender oder Inhalte.",
