@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import type { M3uCatchup } from '../core/models';
 import { likeAny } from '../core/search';
-import { getDb } from './db';
+import { getDb, insertMany } from './db';
 
 /** Built-in lists shown above the provider's categories. */
 export const ALL = ':all';
@@ -136,8 +136,15 @@ const REPLAYABLE = `(l.archive = 1 OR l.url IS NULL)`;
 const NOT_HIDDEN = `(l.category_id IS NULL OR l.category_id NOT IN
   (SELECT category_id FROM category_prefs WHERE playlist_id = l.playlist_id AND kind = 'live' AND hidden = 1))`;
 
+/** The user's order inside a list (its id is the join's one parameter, which comes before the WHERE ones). */
+const ORDER_JOIN = `LEFT JOIN channel_order o ON o.playlist_id = l.playlist_id AND o.list = ? AND o.channel_id = l.id`;
+/** Ordered channels first, then the rest (channels added later go last). */
+const USER_ORDER = 'o.position IS NULL, o.position';
+
 /**
  * Channels of one category (or a built-in list), optionally filtered by a search text.
+ * Categories and Favorites come in the user's order (Catch-up uses the same order, minus the
+ * channels without replays); Recent is newest first, All the provider's order.
  * The search only looks inside that list, which keeps it fast on big playlists.
  */
 export async function listChannels(playlistId: number, categoryId: string, query: string | readonly string[] = '', archiveOnly = false, limit?: number): Promise<Channel[]> {
@@ -149,14 +156,18 @@ export async function listChannels(playlistId: number, categoryId: string, query
   if (categoryId === ALL) {
     where += ` AND ${NOT_HIDDEN}`;
   } else if (categoryId === FAVORITES) {
-    join = `JOIN favorites f ON f.playlist_id = l.playlist_id AND f.kind = 'live' AND f.item_id = l.id`;
-    order = 'f.added_at';
+    join = `JOIN favorites f ON f.playlist_id = l.playlist_id AND f.kind = 'live' AND f.item_id = l.id ${ORDER_JOIN}`;
+    params.unshift(FAVORITES);
+    order = `${USER_ORDER}, f.added_at`;
   } else if (categoryId === RECENT) {
     join += ` JOIN recents r ON r.playlist_id = l.playlist_id AND r.kind = 'live' AND r.item_id = l.id`;
     order = 'r.watched_at DESC';
   } else {
+    join += ` ${ORDER_JOIN}`;
+    params.unshift(categoryId);
     where += ' AND l.category_id = ?';
     params.push(categoryId);
+    order = `${USER_ORDER}, l.sort`;
   }
   // One spelling, or several matched in one scan (Plum).
   const match = likeAny('l.search', query);
@@ -279,12 +290,36 @@ export async function channelByNumber(playlistId: number, num: number): Promise<
   return row ? toChannel(row) : null;
 }
 
+/** Lists with a user order: a provider category or Favorites (not All or Recent). */
+const canOrder = (list: string) => list === FAVORITES || !isVirtual(list);
+
+/** Stores the full order of one list (channel ids, top to bottom); replaces the old one. */
+export async function saveChannelOrder(playlistId: number, list: string, ids: readonly string[]) {
+  if (!canOrder(list)) throw new Error(`List ${list} has no own order`);
+  const db = await getDb();
+  await db.withTransactionAsync(async () => {
+    await db.runAsync('DELETE FROM channel_order WHERE playlist_id = ? AND list = ?', playlistId, list);
+    await insertMany(db, 'channel_order', ['playlist_id', 'list', 'channel_id', 'position'], ids.map((id, i) => [playlistId, list, id, i]));
+  });
+  changed();
+}
+
+/** Back to the provider's order (Favorites: the order they were added in). */
+export async function resetChannelOrder(playlistId: number, list: string) {
+  const db = await getDb();
+  await db.runAsync('DELETE FROM channel_order WHERE playlist_id = ? AND list = ?', playlistId, list);
+  changed();
+}
+
 // ---- favourites and recents ----
 
 export async function setFavorite(playlistId: number, channelId: string, favorite: boolean, now = Date.now()) {
   const db = await getDb();
   if (favorite) {
-    await db.runAsync(`INSERT OR IGNORE INTO favorites (playlist_id, kind, item_id, added_at) VALUES (?, 'live', ?, ?)`, playlistId, channelId, now);
+    const added = await db.runAsync(`INSERT OR IGNORE INTO favorites (playlist_id, kind, item_id, added_at) VALUES (?, 'live', ?, ?)`, playlistId, channelId, now);
+    // A new favourite goes to the end, not to the place it had before it was removed.
+    // (Undo uses restoreToList, which keeps that place.)
+    if (added.changes) await db.runAsync(`DELETE FROM channel_order WHERE playlist_id = ? AND list = ? AND channel_id = ?`, playlistId, FAVORITES, channelId);
   } else {
     await db.runAsync(`DELETE FROM favorites WHERE playlist_id = ? AND kind = 'live' AND item_id = ?`, playlistId, channelId);
   }
@@ -348,6 +383,7 @@ export async function restoreToList(removed: RemovedChannel) {
 export async function clearList(list: ChannelList, playlistId: number): Promise<number> {
   const db = await getDb();
   const result = await db.runAsync(`DELETE FROM ${list} WHERE playlist_id = ? AND kind = 'live'`, playlistId);
+  if (list === 'favorites') await db.runAsync('DELETE FROM channel_order WHERE playlist_id = ? AND list = ?', playlistId, FAVORITES);
   changed();
   return result.changes;
 }

@@ -1,6 +1,6 @@
 import { openDatabaseAsync, type SQLiteDatabase } from 'expo-sqlite';
 
-const SCHEMA_VERSION = 6;
+const SCHEMA_VERSION = 7;
 
 let dbPromise: Promise<SQLiteDatabase> | null = null;
 
@@ -217,6 +217,19 @@ async function migrate(db: SQLiteDatabase) {
         ALTER TABLE epg ADD COLUMN search TEXT NOT NULL DEFAULT '';
         UPDATE epg SET search = lower(title);
         CREATE INDEX live_by_epg ON live (playlist_id, lower(epg_id));
+      `);
+    }
+    if (version < 7) {
+      // The user's channel order inside a list: a live category id, or ':fav' for Favorites.
+      // Keyed by the provider's channel id, so a re-sync keeps it; channels without a row go last.
+      await db.execAsync(`
+        CREATE TABLE channel_order (
+          playlist_id INTEGER NOT NULL REFERENCES playlists(id) ON DELETE CASCADE,
+          list TEXT NOT NULL,
+          channel_id TEXT NOT NULL,
+          position INTEGER NOT NULL,
+          PRIMARY KEY (playlist_id, list, channel_id)
+        );
       `);
     }
     await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION}`);
