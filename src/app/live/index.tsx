@@ -385,6 +385,11 @@ function PhoneLive({ playlist }: { playlist: Playlist }) {
     <View style={[styles.phone, { paddingTop: insets.top + 12 }]}>
       <View style={styles.phoneHead}>
         <Text weight="bold" size={30} style={[styles.title, styles.flex]}>{t('nav.live')}</Text>
+        {canReorder(live) && !edit.editing ? (
+          <Pressable accessibilityLabel={t('live.reorder')} onPress={() => openReorder(live.selected!)} hitSlop={10} style={styles.headIcon}>
+            <Icon name="list" size={20} color={colors.textMuted} />
+          </Pressable>
+        ) : null}
         {edit.canStart && !edit.editing ? (
           <Pressable accessibilityLabel={t('live.removeMode')} onPress={edit.start} hitSlop={10} style={styles.headIcon}>
             <Icon name="trash" size={20} color={colors.textMuted} />

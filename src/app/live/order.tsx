@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { View } from 'react-native';
+import { FlatList, Pressable, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SpatialNavigationView, SpatialNavigationVirtualizedList, useLockSpatialNavigation, type SpatialNavigationVirtualizedListRef } from 'react-tv-space-navigation';
 import { FAVORITES, isVirtual, listChannels, resetChannelOrder, saveChannelOrder, type Channel } from '../../data/live';
 import type { Playlist } from '../../data/playlists';
@@ -14,6 +15,7 @@ import { useI18n } from '../../ui/i18n';
 import { Text } from '../../ui/Text';
 import { tv } from '../../ui/tokens';
 import { themed, useColors } from '../../ui/theme';
+import { useWideLayout } from '../../ui/useWideLayout';
 
 /** A channel picked up: where it started (Back puts it there again) and where it is now. */
 interface Carry {
@@ -26,6 +28,7 @@ interface Carry {
 /**
  * Reorder the channels of one category or of Favorites: OK picks a channel up, ▲ ▼ carry it (holding
  * repeats), OK puts it down and saves at once, Back puts it back where it was. No save button.
+ * Phone: a tap picks a channel up, a tap on another row puts it there, a tap on itself (or Back) cancels.
  * Like Edit categories, the list on screen is what counts while editing: saves don't reload it, and
  * they run one after another so a later move is never overtaken.
  */
@@ -58,6 +61,8 @@ function Reorder({ playlist, list }: { playlist: Playlist; list: string }) {
   const [carry, setCarry] = useState<Carry | null>(null);
   const [width, setWidth] = useState(0);
   const listRef = useRef<SpatialNavigationVirtualizedListRef>(null);
+  const wide = useWideLayout();
+  const insets = useSafeAreaInsets();
   const saving = useRef<Promise<void>>(Promise.resolve());
 
   useEffect(() => {
@@ -69,7 +74,7 @@ function Reorder({ playlist, list }: { playlist: Playlist; list: string }) {
   }, [playlist.id, list, loaded]);
 
   // Arriving (and after Reset): the remote starts on the first channel, not wherever it was before.
-  const ready = items !== null && items.length > 0 && width > 0;
+  const ready = wide && items !== null && items.length > 0 && width > 0;
   useEffect(() => {
     if (!ready) return;
     const id = setTimeout(() => listRef.current?.focus(0), 0);
@@ -105,6 +110,17 @@ function Reorder({ playlist, list }: { playlist: Playlist; list: string }) {
     const ids = items.map((c) => c.id);
     save(() => saveChannelOrder(playlist.id, list, ids));
   };
+  /** Phone: the picked-up channel goes straight to the tapped row (the rows in between shift by one). */
+  const placeAt = (index: number) => {
+    if (!carry || !items) return;
+    setCarry(null);
+    if (index === carry.at) return;
+    const next = [...items];
+    const [moved] = next.splice(carry.at, 1);
+    next.splice(index, 0, moved);
+    setItems(next);
+    save(() => saveChannelOrder(playlist.id, list, next.map((c) => c.id)));
+  };
   const cancel = () => {
     if (!carry) return;
     setItems(carry.before);
@@ -112,25 +128,63 @@ function Reorder({ playlist, list }: { playlist: Playlist; list: string }) {
     focusRow(carry.from);
   };
 
+  const done = () => (router.canGoBack() ? router.back() : router.navigate('/live'));
+  const reset = () => save(() => resetChannelOrder(playlist.id, list).then(() => setLoaded((n) => n + 1)));
+  const resetLabel = t(list === FAVORITES ? 'order.resetFavorites' : 'order.reset');
+  const status = items === null ? t('live.loading') : items.length === 0 ? t('live.noChannels') : null;
+
+  if (!wide) {
+    return (
+      <View style={[styles.phone, { paddingTop: insets.top + 12 }]}>
+        <Text weight="bold" size={30} style={styles.title} accessibilityRole="header">{t('order.title', { list: name })}</Text>
+        <Text size={14} color={colors.textSoft}>{carry ? t('order.carryingTouch') : t('order.hintTouch')}</Text>
+        <View style={styles.buttons}>
+          <Button compact variant="primary" icon="check" label={t('common.done')} onPress={done} />
+          <Button compact icon="refresh" label={resetLabel} onPress={reset} />
+        </View>
+        {status ? (
+          <Text size={13} color={colors.textMuted}>{status}</Text>
+        ) : (
+          <FlatList
+            key={loaded}
+            data={items ?? []}
+            keyExtractor={(c) => c.id}
+            contentContainerStyle={styles.phoneList}
+            renderItem={({ item, index }) => (
+              <Pressable
+                onPress={() => (carry ? placeAt(index) : pickUp(index))}
+                accessibilityLabel={carry ? t('order.placeHere', { name: item.name }) : t('order.pickUp', { name: item.name })}
+              >
+                <ChannelRow channel={item} playlist={playlist} focused={false} lifted={carry?.at === index} />
+              </Pressable>
+            )}
+            getItemLayout={(_, index) => ({ length: ROW_HEIGHT + ROW_GAP, offset: (ROW_HEIGHT + ROW_GAP) * index, index })}
+            ItemSeparatorComponent={() => <View style={{ height: ROW_GAP }} />}
+          />
+        )}
+        {/* Back while a channel is picked up: puts it down where it was. */}
+        {carry ? <CarryKeys onMove={() => {}} onPut={cancel} onCancel={cancel} /> : null}
+      </View>
+    );
+  }
+
   return (
     <View style={styles.root}>
       <Text weight="bold" size={tv.title} style={styles.title} accessibilityRole="header">{t('order.title', { list: name })}</Text>
       <Text size={14} color={colors.textSoft}>{carry ? t('order.carrying') : t('order.hint')}</Text>
       <SpatialNavigationView direction="vertical" style={styles.body}>
         <SpatialNavigationView direction="horizontal" style={styles.buttons}>
-          <Button compact variant="primary" icon="check" label={t('common.done')} onPress={() => (router.canGoBack() ? router.back() : router.navigate('/live'))} />
-          <Button compact icon="refresh" label={t(list === FAVORITES ? 'order.resetFavorites' : 'order.reset')} onPress={() => save(() => resetChannelOrder(playlist.id, list).then(() => setLoaded((n) => n + 1)))} />
+          <Button compact variant="primary" icon="check" label={t('common.done')} onPress={done} />
+          <Button compact icon="refresh" label={resetLabel} onPress={reset} />
         </SpatialNavigationView>
         <View style={styles.listFill} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
-          {items === null || width === 0 ? (
-            <Text size={13} color={colors.textMuted}>{t('live.loading')}</Text>
-          ) : items.length === 0 ? (
-            <Text size={13} color={colors.textMuted}>{t('live.noChannels')}</Text>
+          {status || width === 0 ? (
+            <Text size={13} color={colors.textMuted}>{status ?? t('live.loading')}</Text>
           ) : (
             <SpatialNavigationVirtualizedList
               ref={listRef}
               key={loaded}
-              data={items}
+              data={items ?? []}
               itemSize={ROW_HEIGHT + ROW_GAP}
               orientation="vertical"
               scrollBehavior="stick-to-start"
@@ -174,4 +228,6 @@ const useStyles = themed((colors) => ({
   body: { flex: 1, gap: 12, maxWidth: 640, width: '100%' },
   buttons: { flexDirection: 'row', gap: 8 },
   listFill: { flex: 1, minHeight: 0, overflow: 'hidden' },
+  phone: { flex: 1, gap: 10, paddingHorizontal: 20, backgroundColor: colors.bg },
+  phoneList: { paddingTop: 4, paddingBottom: 24 },
 }));
