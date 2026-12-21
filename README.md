@@ -8,6 +8,8 @@ No account, no tracking.
 
 **Live TV** on a TV: the preview next to the channel list shows what was on, is on and comes next; earlier programmes replay right there (on channels with catch-up), full screen on a second OK.
 
+**Your own channel order:** in Live TV, Reorder lets you move channels inside a category or in Favorites. OK picks a channel up, ▲ ▼ carry it, OK puts it down (on a phone: tap a channel, then tap where it should go). Every move is saved at once, Catch-up shows the same order, and Favorites keep an order of their own.
+
 **Favorites and Recently watched** can be tidied up: Remove (or a long press on a phone) lets you take channels out one by one, with Undo for a few seconds, or clear the whole list. Both lists can also be cleared in Settings → Storage.
 
 **Playback** adapts to your connection: movies, episodes and replays load as far ahead as they need (Settings → Movies, series and replays → Movie buffer: Auto, or a fixed size). Optional playback stats show resolution, download speed, buffer and stalls in a corner of the picture.
