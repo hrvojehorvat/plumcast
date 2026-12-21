@@ -35,6 +35,7 @@ export const ChannelRow = memo(function ChannelRow({
   focused,
   active,
   removable,
+  lifted,
 }: {
   channel: Channel;
   playlist: Playlist;
@@ -43,12 +44,14 @@ export const ChannelRow = memo(function ChannelRow({
   active?: boolean;
   /** Edit mode: a ✕ instead of the marks, OK removes the channel from the list. */
   removable?: boolean;
+  /** Reorder: picked up and being carried with ▲ ▼ (arrows instead of the marks). */
+  lifted?: boolean;
 }) {
   const colors = useColors();
   const styles = useStyles();
   const info = useNowNext(playlist, channel.id);
   return (
-    <View style={[styles.row, focused && styles.focused]}>
+    <View style={[styles.row, focused && styles.focused, lifted && styles.lifted]}>
       {active && !focused ? <CurrentMark /> : null}
       <Text weight="semibold" size={11} color={colors.textFaint} style={styles.num}>
         {channel.num ?? ''}
@@ -65,7 +68,12 @@ export const ChannelRow = memo(function ChannelRow({
           </View>
         ) : null}
       </View>
-      {removable ? (
+      {lifted ? (
+        <View style={styles.arrows}>
+          <Icon name="up" size={14} color={colors.text} />
+          <Icon name="down" size={14} color={colors.text} />
+        </View>
+      ) : removable ? (
         <Icon name="close" size={16} color={focused ? colors.text : colors.textMuted} />
       ) : (
         <>
@@ -91,6 +99,8 @@ const useStyles = themed((colors) => ({
     backgroundColor: colors.glass,
   },
   focused: { borderColor: colors.focusRing, backgroundColor: colors.accentSoft },
+  lifted: { borderColor: colors.accent, backgroundColor: colors.glassStrong, transform: [{ scale: 1.02 }] },
+  arrows: { alignItems: 'center', gap: 0 },
   num: { width: 26, textAlign: 'right' },
   logoBox: { alignItems: 'center', justifyContent: 'center', borderRadius: 8, backgroundColor: colors.logoBox },
   texts: { flex: 1, minWidth: 0, gap: 2 },

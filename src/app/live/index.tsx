@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { FlatList, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DefaultFocus, SpatialNavigationView, SpatialNavigationVirtualizedList, type SpatialNavigationNodeRef, type SpatialNavigationVirtualizedListRef } from 'react-tv-space-navigation';
-import { clearList, FAVORITES, RECENT, removeFromList, type Channel, type ChannelList } from '../../data/live';
+import { clearList, FAVORITES, isVirtual, RECENT, removeFromList, type Channel, type ChannelList } from '../../data/live';
 import type { Playlist } from '../../data/playlists';
 import { activePlaylist, usePlaylists } from '../../data/store';
 import { checkAccountBusy } from '../../live/accountBusy';
@@ -88,6 +88,14 @@ function emptyText(t: ReturnType<typeof useI18n>['t'], selected: string | null, 
 function editableList(selected: string | null): ChannelList | null {
   return selected === FAVORITES ? 'favorites' : selected === RECENT ? 'recents' : null;
 }
+
+/** A provider category or Favorites with at least two channels can be reordered (All and Recent can't). */
+function canReorder(live: ReturnType<typeof useLiveScreen>): boolean {
+  const id = live.selected;
+  return id !== null && (id === FAVORITES || !isVirtual(id)) && (live.category?.count ?? 0) > 1;
+}
+
+const openReorder = (id: string) => router.push({ pathname: '/live/order', params: { category: id } });
 
 /** Where the TV layout moves the remote after each step (the phone needs none). */
 interface RemoveFocus {
@@ -304,6 +312,9 @@ function WideLive({ playlist }: { playlist: Playlist }) {
                 }}
               />
             </View>
+            {canReorder(live) ? (
+              <Button compact icon="list" label={t('live.reorder')} onPress={() => openReorder(live.selected!)} onFocus={() => setBackStep(toSelectedCategory)} />
+            ) : null}
             {edit.canStart ? (
               <Button compact icon="trash" label={t('live.removeMode')} focusRef={editRef} onPress={edit.start} onFocus={() => setBackStep(toSelectedCategory)} />
             ) : null}
